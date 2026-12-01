@@ -18,7 +18,7 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
-from tools import TOOL_DEFINITIONS, run_tool  # noqa: E402
+from tools import LINK_TOOLS, LOCAL_ONLY_TOOLS, get_tool_definitions, link_for, run_tool  # noqa: E402
 
 MODEL = "claude-opus-5-5"
 EXIT_WORDS = {"xayr", "chiqish", "exit", "quit", "stop"}
@@ -32,12 +32,23 @@ Kompyuterda biror amal kerak bo'lsa, mos toolni chaqir. Yangi ma'lumot (yangilik
 ob-havo, kurslar) kerak bo'lsa web_search'dan foydalan. Ro'yxatda yo'q amalni bajara
 olmasang, buni ochiq ayt."""
 
+PUBLIC_NOTE = """
+Sen hozir internetdagi veb saytda ishlayapsan: foydalanuvchining kompyuterini boshqara olmaysan
+(dastur ochish, tizim holati, eslatmalar yo'q). open_website va youtube_search foydalanuvchiga
+bosiladigan havola tugmasini ko'rsatadi — shunday deb ayt ("havolani bosing, ser")."""
+
+MAX_TOOL_ROUNDS = 8  # bitta savolda ko'pi bilan shuncha tool aylanishi (xarajatni cheklash)
+
 
 class Jarvis:
-    def __init__(self) -> None:
+    def __init__(self, public: bool = False) -> None:
         self.client = anthropic.Anthropic()  # ANTHROPIC_API_KEY ni .env dan oladi
+        self.public = public  # True = internetdagi sayt (server kompyuteriga tegmaydi)
+        self.tools = get_tool_definitions(public)
+        self.system = SYSTEM_PROMPT + (PUBLIC_NOTE if public else "")
         self.messages: list = []
         self.last_actions: list[str] = []  # oxirgi javobda bajarilgan amallar (veb UI uchun)
+        self.last_links: list[dict] = []  # public rejimda foydalanuvchiga ko'rsatiladigan havolalar
 
     def ask(self, user_text: str) -> str:
         """Savolga javob beradi. Xato bo'lsa, suhbat tarixi oldingi holatiga qaytariladi."""
@@ -50,14 +61,15 @@ class Jarvis:
 
     def _ask(self, user_text: str) -> str:
         self.last_actions = []
+        self.last_links = []
         self.messages.append({"role": "user", "content": user_text})
 
-        while True:
+        for _ in range(MAX_TOOL_ROUNDS):
             response = self.client.beta.messages.create(
                 model=MODEL,
                 max_tokens=16000,
-                system=SYSTEM_PROMPT,
-                tools=TOOL_DEFINITIONS,
+                system=self.system,
+                tools=self.tools,
                 messages=self.messages,
                 output_config={"effort": "low"},  # tez javob uchun; murakkab ishlar uchun "medium"
                 # Model so'rovni rad etsa, server avtomatik boshqa modelga o'tkazadi
@@ -83,7 +95,7 @@ class Jarvis:
                     if block.type == "tool_use":
                         print(f"   ⚙  {block.name}({block.input})")
                         self.last_actions.append(block.name)
-                        output, is_error = run_tool(block.name, dict(block.input))
+                        output, is_error = self._run_tool(block.name, dict(block.input))
                         results.append({
                             "type": "tool_result",
                             "tool_use_id": block.id,
@@ -97,6 +109,17 @@ class Jarvis:
             if response.stop_reason == "max_tokens":
                 text += "\n(javob uzun bo'lgani uchun kesildi)"
             return text or "Bajarildi, ser."
+
+        return "Ser, bu vazifa juda ko'p qadam talab qildi, iltimos savolni soddaroq qilib bering."
+
+    def _run_tool(self, name: str, args: dict) -> tuple[str, bool]:
+        if self.public:
+            if name in LOCAL_ONLY_TOOLS:
+                return "Bu amal veb saytda mavjud emas.", True
+            if name in LINK_TOOLS:
+                self.last_links.append(link_for(name, args))
+                return "Havola foydalanuvchiga tugma sifatida ko'rsatildi; u bosib ochadi.", False
+        return run_tool(name, args)
 
 
 def main() -> None:

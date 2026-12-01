@@ -158,6 +158,29 @@ HANDLERS = {
 }
 
 
+# Internetdagi (public) rejimda server kompyuteriga tegadigan amallar o'chiriladi
+LOCAL_ONLY_TOOLS = {"open_app", "system_status", "save_note", "read_notes"}
+# Public rejimda bular serverda ochilmaydi, foydalanuvchiga havola tugmasi bo'lib boradi
+LINK_TOOLS = {"open_website", "youtube_search"}
+
+
+def get_tool_definitions(public: bool) -> list:
+    if not public:
+        return TOOL_DEFINITIONS
+    return [t for t in TOOL_DEFINITIONS if t["name"] not in LOCAL_ONLY_TOOLS]
+
+
+def link_for(name: str, args: dict) -> dict:
+    """Public rejim uchun: amal o'rniga foydalanuvchiga ko'rsatiladigan havola."""
+    if name == "youtube_search":
+        q = args.get("query", "")
+        return {"title": f"▶ YouTube: {q}", "url": "https://www.youtube.com/results?search_query=" + quote_plus(q)}
+    url = args.get("url", "")
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    return {"title": f"🌐 {url}", "url": url}
+
+
 def run_tool(name: str, args: dict) -> tuple[str, bool]:
     """Toolni bajaradi. (natija, xato_mi) qaytaradi."""
     fn = HANDLERS.get(name)

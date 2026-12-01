@@ -48,7 +48,7 @@ function formatText(s) {
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 
-function addMessage(role, text, actions = []) {
+function addMessage(role, text, actions = [], links = []) {
   reactorWrap.classList.add("compact");
   suggestions.style.display = "none";
   const el = document.createElement("div");
@@ -63,6 +63,19 @@ function addMessage(role, text, actions = []) {
       t.className = "action-tag";
       t.textContent = ACTION_NAMES[a] || a;
       box.appendChild(t);
+    });
+    el.appendChild(box);
+  }
+  if (links.length) {
+    const box = document.createElement("div");
+    box.className = "links";
+    links.forEach((l) => {
+      if (!/^https?:\/\//i.test(l.url)) return;
+      const a = document.createElement("a");
+      a.className = "link-btn";
+      a.href = l.url; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = l.title;
+      box.appendChild(a);
     });
     el.appendChild(box);
   }
@@ -103,7 +116,7 @@ async function send(text) {
       addMessage("bot error", "⚠ " + msg);
       setState("idle");
     } else {
-      addMessage("bot", data.answer, data.actions || []);
+      addMessage("bot", data.answer, data.actions || [], data.links || []);
       if (voiceOn) await speak(data.answer); else setState("idle");
     }
   } catch (e) {
@@ -215,5 +228,10 @@ if (!SR) {
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.code === "Space") { e.preventDefault(); micBtn.click(); }
 });
+
+// Internetdagi saytda kompyuterni boshqaradigan tayyor savollarni yashiramiz
+fetch("/api/config").then((r) => r.json()).then((cfg) => {
+  if (cfg.public) document.querySelectorAll(".sugg[data-local]").forEach((b) => b.remove());
+}).catch(() => {});
 
 input.focus();

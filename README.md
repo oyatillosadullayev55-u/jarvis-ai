@@ -35,6 +35,23 @@ Brauzerda oching: **http://localhost:8000**
 > Server faqat `127.0.0.1` da ishlaydi. Uni internetga ochmang: unda boshqalar ham
 > sizning kompyuteringizni boshqarib, API kalitingizdan pul sarflay oladi.
 
+## 🚀 Internetga joylash (Render.com, bepul)
+1. https://render.com da ro'yxatdan o'ting (GitHub orqali kirish qulay).
+2. **New → Blueprint** → `jarvis-ai` repo'sini tanlang. Render `render.yaml` ni o'zi o'qiydi.
+3. U ikkita maxfiy qiymatni so'raydi:
+   - `ANTHROPIC_API_KEY` — Anthropic kalitingiz
+   - `JARVIS_PASSWORD` — saytga kirish paroli (kamida 6 belgi, o'zingiz o'ylab toping)
+4. **Apply** bosing. 2–3 daqiqada sayt `https://jarvis-ai-xxxx.onrender.com` kabi manzilda ochiladi.
+
+Saytga kirganda brauzer login oynasini chiqaradi: **foydalanuvchi nomi** — istalgan narsa, **parol** — `JARVIS_PASSWORD`.
+
+Internetdagi versiyada (`JARVIS_PUBLIC=1`):
+- kompyuterni boshqaradigan amallar (dastur ochish, tizim holati, eslatmalar) o'chirilgan;
+- YouTube va saytlar sizning brauzeringizda ochiladigan tugma bo'lib chiqadi;
+- bir kunda ko'pi bilan 200 ta savol (`JARVIS_DAILY_LIMIT`), bir daqiqada 10 ta — API kalitingiz himoyasi uchun.
+
+> Bepul Render serveri 15 daqiqa ishlatilmasa uxlab qoladi, keyingi ochilishda ~1 daqiqa uyg'onadi.
+
 ## 💻 Terminal rejimi
 ```powershell
 python jarvis.py          # yozib gaplashish
