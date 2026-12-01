@@ -1,5 +1,7 @@
 # 🤖 J.A.R.V.I.S. — shaxsiy AI yordamchi
 
+> 📘 **Yangi boshlovchilar uchun to'liq qo'llanma: [QOLLANMA.md](QOLLANMA.md)**
+
 O'zbek tilida gaplashadi, ovoz bilan boshqariladi. Ikki AI'dan birida ishlaydi:
 
 | AI | Narxi | Kalit |
