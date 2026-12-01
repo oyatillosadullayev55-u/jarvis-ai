@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Jarvis (matn)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/jarvis.py",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Jarvis (ovoz)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/jarvis.py",
+      "args": ["--voice"],
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env"
+    }
+  ]
+}
