@@ -20,12 +20,27 @@ copy .env.example .env
 ```
 `.env` faylini ochib, `ANTHROPIC_API_KEY` ga kalitingizni yozing (https://console.anthropic.com).
 
-## Ishga tushirish
+## 🌐 Veb sayt
+```powershell
+python server.py
+```
+Brauzerda oching: **http://localhost:8000**
+
+- Jarvis uslubidagi HUD interfeys (aylanuvchi "reaktor", telefonda ham ishlaydi)
+- 🎙 tugmasi (yoki **Ctrl+Space**) — o'zbekcha gapiring (Chrome yoki Edge kerak)
+- Javoblarni o'zbekcha ovozda o'qiydi (🔊 tugmasi bilan o'chiriladi)
+- "↺ Yangi suhbat" — suhbatni tozalaydi
+
+> ⚠️ Kalkulyator ochish, YouTube va boshqa amallar **server ishlayotgan kompyuterda** bajariladi.
+> Server faqat `127.0.0.1` da ishlaydi. Uni internetga ochmang: unda boshqalar ham
+> sizning kompyuteringizni boshqarib, API kalitingizdan pul sarflay oladi.
+
+## 💻 Terminal rejimi
 ```powershell
 python jarvis.py          # yozib gaplashish
 python jarvis.py --voice  # ovoz bilan
 ```
-Yoki VS Code'da **F5** → "Jarvis (matn)" / "Jarvis (ovoz)".
+Yoki VS Code'da **F5** → "Jarvis (veb sayt)" / "Jarvis (matn)" / "Jarvis (ovoz)".
 
 Chiqish: `xayr` deb ayting/yozing.
 

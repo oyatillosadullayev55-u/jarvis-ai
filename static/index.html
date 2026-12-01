@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='none' stroke='%2300e5ff' stroke-width='10'/><circle cx='50' cy='50' r='14' fill='%2300e5ff'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<header>
+  <div class="brand">J.A.R.V.I.S.</div>
+  <div class="hud-info">
+    <span id="clock">--:--</span>
+    <span class="sep">|</span>
+    <span id="status-dot" class="dot"></span>
+    <span id="status">Tayyor</span>
+  </div>
+  <div class="header-actions">
+    <button id="voice-toggle" class="chip-btn" title="Javoblarni ovoz bilan o'qish">🔊 Ovoz: yoqilgan</button>
+    <button id="reset" class="chip-btn" title="Suhbatni tozalash">↺ Yangi suhbat</button>
+  </div>
+</header>
+
+<main>
+  <section class="reactor-wrap">
+    <div id="reactor" class="reactor">
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+      <div class="ring r3"></div>
+      <div class="core"></div>
+    </div>
+    <p id="reactor-label" class="reactor-label">Salom ser. Qanday yordam beray?</p>
+  </section>
+
+  <section id="chat" class="chat" aria-live="polite"></section>
+
+  <div id="suggestions" class="suggestions">
+    <button class="sugg">Soat necha bo'ldi?</button>
+    <button class="sugg">Kompyuterim holati qanday?</button>
+    <button class="sugg">Bugun Toshkentda ob-havo qanday?</button>
+    <button class="sugg">YouTube'da lo-fi musiqa qo'y</button>
+    <button class="sugg">Kalkulyatorni och</button>
+  </div>
+</main>
+
+<footer>
+  <form id="form" class="input-bar" autocomplete="off">
+    <button type="button" id="mic" class="icon-btn" title="Gapirish (mikrofon)">🎙</button>
+    <input id="input" type="text" placeholder="Jarvis'ga yozing yoki 🎙 bosib gapiring..." maxlength="4000">
+    <button type="submit" id="send" class="icon-btn send" title="Yuborish">➤</button>
+  </form>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

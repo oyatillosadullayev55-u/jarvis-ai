@@ -13,6 +13,11 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Windows konsoli emoji va o'zbekcha harflarni chiqara olishi uchun
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 from tools import TOOL_DEFINITIONS, run_tool  # noqa: E402
 
 MODEL = "claude-opus-5-5"
@@ -32,8 +37,19 @@ class Jarvis:
     def __init__(self) -> None:
         self.client = anthropic.Anthropic()  # ANTHROPIC_API_KEY ni .env dan oladi
         self.messages: list = []
+        self.last_actions: list[str] = []  # oxirgi javobda bajarilgan amallar (veb UI uchun)
 
     def ask(self, user_text: str) -> str:
+        """Savolga javob beradi. Xato bo'lsa, suhbat tarixi oldingi holatiga qaytariladi."""
+        history_len = len(self.messages)
+        try:
+            return self._ask(user_text)
+        except Exception:
+            del self.messages[history_len:]
+            raise
+
+    def _ask(self, user_text: str) -> str:
+        self.last_actions = []
         self.messages.append({"role": "user", "content": user_text})
 
         while True:
@@ -54,6 +70,10 @@ class Jarvis:
             if response.stop_reason == "refusal":
                 return "Kechirasiz ser, bu so'rovni bajara olmayman."
 
+            for block in response.content:
+                if block.type == "server_tool_use" and block.name == "web_search":
+                    self.last_actions.append("web_search")
+
             if response.stop_reason == "pause_turn":
                 continue  # server tool (web_search) davom etishi uchun qayta yuboramiz
 
@@ -62,6 +82,7 @@ class Jarvis:
                 for block in response.content:
                     if block.type == "tool_use":
                         print(f"   ⚙  {block.name}({block.input})")
+                        self.last_actions.append(block.name)
                         output, is_error = run_tool(block.name, dict(block.input))
                         results.append({
                             "type": "tool_result",
@@ -82,9 +103,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="J.A.R.V.I.S.")
     parser.add_argument("--voice", action="store_true", help="Ovozli rejim")
     args = parser.parse_args()
-
-    if sys.platform == "win32":
-        sys.stdout.reconfigure(encoding="utf-8")
 
     speak = listen = None
     if args.voice:

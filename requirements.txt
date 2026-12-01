@@ -1,7 +1,13 @@
 anthropic>=1.1.0
 python-dotenv
 psutil
+edge-tts
+
+# Veb sayt uchun
+fastapi
+uvicorn
+
+# Terminal ovozli rejimi uchun (python jarvis.py --voice)
 SpeechRecognition
 PyAudio
-edge-tts
 pygame
