@@ -1,5 +1,6 @@
 # Faqat veb sayt uchun (serverda mikrofon/karnay kutubxonalari kerak emas)
 anthropic>=1.1.0
+google-genai
 python-dotenv
 psutil
 edge-tts

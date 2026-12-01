@@ -27,7 +27,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from jarvis import Jarvis
+from common import JarvisError
+from jarvis import create_assistant, provider_name
 
 STATIC_DIR = Path(__file__).parent / "static"
 VOICE = os.getenv("JARVIS_VOICE", "uz-UZ-SardorNeural")
@@ -70,16 +71,16 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 # ---------- Sessiyalar (har bir brauzer uchun alohida suhbat) ----------
-_sessions: "OrderedDict[str, tuple[Jarvis, threading.Lock]]" = OrderedDict()
+_sessions: "OrderedDict[str, tuple[object, threading.Lock]]" = OrderedDict()
 _registry_lock = threading.Lock()
 
 
-def _get_session(session_id: str) -> tuple[Jarvis, threading.Lock]:
+def _get_session(session_id: str) -> tuple:
     with _registry_lock:
         if session_id in _sessions:
             _sessions.move_to_end(session_id)
         else:
-            _sessions[session_id] = (Jarvis(public=PUBLIC), threading.Lock())
+            _sessions[session_id] = (create_assistant(public=PUBLIC), threading.Lock())
             while len(_sessions) > MAX_SESSIONS:  # eng eski suhbatni o'chiramiz
                 _sessions.popitem(last=False)
         return _sessions[session_id]
@@ -142,7 +143,7 @@ def healthz() -> dict:
 
 @app.get("/api/config")
 def config() -> dict:
-    return {"public": PUBLIC}
+    return {"public": PUBLIC, "provider": provider_name()}
 
 
 @app.post("/api/chat")
@@ -152,6 +153,8 @@ def chat(body: ChatIn, request: Request) -> dict:
     with lock:  # bitta suhbatga bir vaqtda bitta so'rov
         try:
             answer = jarvis.ask(body.message)
+        except JarvisError as e:
+            raise HTTPException(e.status, e.message)
         except anthropic.AuthenticationError:
             raise HTTPException(401, "API kalit noto'g'ri. ANTHROPIC_API_KEY ni tekshiring.")
         except anthropic.RateLimitError:
@@ -161,7 +164,7 @@ def chat(body: ChatIn, request: Request) -> dict:
         except anthropic.APIConnectionError:
             raise HTTPException(503, "Anthropic serveriga ulanib bo'lmadi.")
         except TypeError:  # kalit umuman berilmagan bo'lsa SDK shunday xato beradi
-            raise HTTPException(401, "API kalit topilmadi. ANTHROPIC_API_KEY ni sozlab, serverni qayta ishga tushiring.")
+            raise HTTPException(401, "API kalit topilmadi. GEMINI_API_KEY (bepul) yoki ANTHROPIC_API_KEY ni sozlab, serverni qayta ishga tushiring.")
     return {"answer": answer, "actions": jarvis.last_actions, "links": jarvis.last_links}
 
 

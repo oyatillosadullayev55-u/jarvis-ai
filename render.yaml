@@ -16,8 +16,9 @@ services:
         value: Asia/Tashkent
       - key: JARVIS_DAILY_LIMIT
         value: "200"
-      # Quyidagilarni Render o'zi so'raydi (maxfiy, repo'ga yozilmaydi):
-      - key: ANTHROPIC_API_KEY
+      # Quyidagilarni Render o'zi so'raydi (maxfiy, repo'ga yozilmaydi).
+      # Claude ishlatmoqchi bo'lsangiz, keyinroq Environment bo'limida ANTHROPIC_API_KEY qo'shing.
+      - key: GEMINI_API_KEY   # bepul: https://aistudio.google.com/apikey
         sync: false
       - key: JARVIS_PASSWORD
         sync: false

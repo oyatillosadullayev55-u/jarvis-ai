@@ -1,11 +1,12 @@
 """
-J.A.R.V.I.S. — Claude asosidagi shaxsiy yordamchi.
+J.A.R.V.I.S. — shaxsiy AI yordamchi (Gemini — bepul, yoki Claude).
 
 Ishga tushirish:
     python jarvis.py           # matn rejimi
     python jarvis.py --voice   # ovozli rejim (mikrofon + ovoz)
 """
 import argparse
+import os
 import sys
 
 import anthropic
@@ -18,24 +19,11 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
+from common import PUBLIC_NOTE, SYSTEM_PROMPT, JarvisError  # noqa: E402
 from tools import LINK_TOOLS, LOCAL_ONLY_TOOLS, get_tool_definitions, link_for, run_tool  # noqa: E402
 
 MODEL = "claude-opus-5-5"
 EXIT_WORDS = {"xayr", "chiqish", "exit", "quit", "stop"}
-
-SYSTEM_PROMPT = """Sen J.A.R.V.I.S. — foydalanuvchining shaxsiy aqlli yordamchisisan (Iron Man'dagi kabi).
-Uslubing: xushmuomala, aqlli, biroz hazilkash; foydalanuvchiga "ser" deb murojaat qilasan.
-Foydalanuvchi qaysi tilda yozsa, o'sha tilda javob ber (asosan o'zbekcha).
-Javoblaring qisqa va aniq bo'lsin (1-3 gap), chunki ular ovoz bilan o'qiladi;
-foydalanuvchi batafsil so'rasa, kengroq yoz. Markdown jadvallar ishlatma.
-Kompyuterda biror amal kerak bo'lsa, mos toolni chaqir. Yangi ma'lumot (yangiliklar,
-ob-havo, kurslar) kerak bo'lsa web_search'dan foydalan. Ro'yxatda yo'q amalni bajara
-olmasang, buni ochiq ayt."""
-
-PUBLIC_NOTE = """
-Sen hozir internetdagi veb saytda ishlayapsan: foydalanuvchining kompyuterini boshqara olmaysan
-(dastur ochish, tizim holati, eslatmalar yo'q). open_website va youtube_search foydalanuvchiga
-bosiladigan havola tugmasini ko'rsatadi — shunday deb ayt ("havolani bosing, ser")."""
 
 MAX_TOOL_ROUNDS = 8  # bitta savolda ko'pi bilan shuncha tool aylanishi (xarajatni cheklash)
 
@@ -122,6 +110,23 @@ class Jarvis:
         return run_tool(name, args)
 
 
+def provider_name() -> str:
+    """Qaysi AI ishlatiladi: JARVIS_PROVIDER, bo'lmasa qaysi kalit borligiga qarab."""
+    name = os.getenv("JARVIS_PROVIDER", "").strip().lower()
+    if name in ("gemini", "claude"):
+        return name
+    if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"):
+        return "gemini"  # bepul variant
+    return "claude"
+
+
+def create_assistant(public: bool = False):
+    if provider_name() == "gemini":
+        from gemini_provider import GeminiJarvis
+        return GeminiJarvis(public=public)
+    return Jarvis(public=public)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="J.A.R.V.I.S.")
     parser.add_argument("--voice", action="store_true", help="Ovozli rejim")
@@ -131,7 +136,8 @@ def main() -> None:
     if args.voice:
         from voice import listen, speak
 
-    jarvis = Jarvis()
+    jarvis = create_assistant()
+    print(f"   (AI: {provider_name()})")
     greeting = "Salom ser, J.A.R.V.I.S. xizmatingizda. Nima qilamiz?"
     print(f"\n🤖 JARVIS: {greeting}\n   (chiqish uchun: 'xayr')\n")
     if speak:
@@ -156,6 +162,14 @@ def main() -> None:
 
         try:
             answer = jarvis.ask(user_text)
+        except JarvisError as e:
+            answer = e.message
+            if e.status == 401:
+                print(f"❌ {answer}")
+                return
+        except TypeError:
+            print("❌ API kalit topilmadi. .env fayliga GEMINI_API_KEY (bepul) yoki ANTHROPIC_API_KEY yozing.")
+            return
         except anthropic.AuthenticationError:
             print("❌ API kalit noto'g'ri. .env faylidagi ANTHROPIC_API_KEY ni tekshiring.")
             return

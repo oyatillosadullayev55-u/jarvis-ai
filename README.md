@@ -1,6 +1,13 @@
 # 🤖 J.A.R.V.I.S. — shaxsiy AI yordamchi
 
-Claude (Opus 5.5) asosida ishlaydi, o'zbek tilida gaplashadi, ovoz bilan boshqariladi.
+O'zbek tilida gaplashadi, ovoz bilan boshqariladi. Ikki AI'dan birida ishlaydi:
+
+| AI | Narxi | Kalit |
+|---|---|---|
+| **Google Gemini** (Flash) | **Bepul** (kunlik limit bilan, karta kerak emas) | https://aistudio.google.com/apikey → `GEMINI_API_KEY` |
+| **Claude** (Opus 5.5) | Pullik, kuchliroq | https://console.anthropic.com → `ANTHROPIC_API_KEY` |
+
+Qaysi kalit berilgan bo'lsa, o'sha ishlaydi. Ikkalasi ham bo'lsa — Gemini (o'zgartirish: `JARVIS_PROVIDER=claude`).
 
 ## Imkoniyatlar
 - 💬 Har qanday savolga javob, suhbatni eslab qoladi
@@ -18,7 +25,13 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
-`.env` faylini ochib, `ANTHROPIC_API_KEY` ga kalitingizni yozing (https://console.anthropic.com).
+`.env` faylini ochib, `GEMINI_API_KEY` ga bepul kalitingizni yozing (yoki `ANTHROPIC_API_KEY` ga Claude kalitini).
+
+### Bepul Gemini kalitini olish
+1. https://aistudio.google.com/apikey ga Google akkauntingiz bilan kiring.
+2. **Create API key** → kalitni nusxalang (`AIza...` bilan boshlanadi).
+
+> Bepul tarifda Google so'rovlaringizni o'z modellarini yaxshilash uchun ishlatishi mumkin — shaxsiy ma'lumot yozmang.
 
 ## 🌐 Veb sayt
 ```powershell
@@ -39,8 +52,9 @@ Brauzerda oching: **http://localhost:8000**
 1. https://render.com da ro'yxatdan o'ting (GitHub orqali kirish qulay).
 2. **New → Blueprint** → `jarvis-ai` repo'sini tanlang. Render `render.yaml` ni o'zi o'qiydi.
 3. U ikkita maxfiy qiymatni so'raydi:
-   - `ANTHROPIC_API_KEY` — Anthropic kalitingiz
+   - `GEMINI_API_KEY` — bepul Gemini kalitingiz
    - `JARVIS_PASSWORD` — saytga kirish paroli (kamida 6 belgi, o'zingiz o'ylab toping)
+   (Claude kerak bo'lsa, keyinroq servisning **Environment** bo'limida `ANTHROPIC_API_KEY` qo'shing.)
 4. **Apply** bosing. 2–3 daqiqada sayt `https://jarvis-ai-xxxx.onrender.com` kabi manzilda ochiladi.
 
 Saytga kirganda brauzer login oynasini chiqaradi: **foydalanuvchi nomi** — istalgan narsa, **parol** — `JARVIS_PASSWORD`.
