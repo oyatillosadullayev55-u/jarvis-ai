@@ -181,6 +181,30 @@ def link_for(name: str, args: dict) -> dict:
     return {"title": f"🌐 {url}", "url": url}
 
 
+def execute_tool(name: str, args: dict, public: bool, links: list) -> tuple[str, bool]:
+    """Toolni rejimga qarab bajaradi: public rejimda xavfli amallar bloklanadi, havolalar `links` ga yig'iladi."""
+    if public:
+        if name in LOCAL_ONLY_TOOLS:
+            return "Bu amal veb saytda mavjud emas.", True
+        if name in LINK_TOOLS:
+            links.append(link_for(name, args))
+            return "Havola foydalanuvchiga tugma sifatida ko'rsatildi; u bosib ochadi.", False
+    return run_tool(name, args)
+
+
+def openai_style_tools(public: bool) -> list:
+    """Anthropic uslubidagi ta'riflarni OpenAI/Groq formatiga o'giradi (server toollarsiz)."""
+    out = []
+    for t in get_tool_definitions(public):
+        if "input_schema" not in t:
+            continue  # web_search kabi Anthropic server toollari
+        out.append({
+            "type": "function",
+            "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]},
+        })
+    return out
+
+
 def run_tool(name: str, args: dict) -> tuple[str, bool]:
     """Toolni bajaradi. (natija, xato_mi) qaytaradi."""
     fn = HANDLERS.get(name)

@@ -2,14 +2,15 @@
 
 > 📘 **Yangi boshlovchilar uchun to'liq qo'llanma: [QOLLANMA.md](QOLLANMA.md)**
 
-O'zbek tilida gaplashadi, ovoz bilan boshqariladi. Ikki AI'dan birida ishlaydi:
+O'zbek tilida gaplashadi, ovoz bilan boshqariladi. Uch xil AI bilan ishlaydi:
 
 | AI | Narxi | Kalit |
 |---|---|---|
 | **Google Gemini** (Flash) | **Bepul** (kunlik limit bilan, karta kerak emas) | https://aistudio.google.com/apikey → `GEMINI_API_KEY` |
+| **Groq** (gpt-oss-120b) | **Bepul** zaxira, juda tez | https://console.groq.com/keys → `GROQ_API_KEY` |
 | **Claude** (Opus 5.5) | Pullik, kuchliroq | https://console.anthropic.com → `ANTHROPIC_API_KEY` |
 
-Qaysi kalit berilgan bo'lsa, o'sha ishlaydi. Ikkalasi ham bo'lsa — Gemini (o'zgartirish: `JARVIS_PROVIDER=claude`).
+Kaliti berilgan AI'lar zanjir bo'lib ishlaydi: Gemini limiti tugasa — avtomatik Groq, keyin Claude (tartib: `JARVIS_PROVIDERS=gemini,groq,claude`).
 
 ## Imkoniyatlar
 - 💬 Har qanday savolga javob, suhbatni eslab qoladi

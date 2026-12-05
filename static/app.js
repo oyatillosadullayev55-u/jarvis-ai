@@ -48,12 +48,12 @@ function formatText(s) {
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 
-function addMessage(role, text, actions = [], links = []) {
+function addMessage(role, text, actions = [], links = [], provider = "") {
   reactorWrap.classList.add("compact");
   suggestions.style.display = "none";
   const el = document.createElement("div");
   el.className = `msg ${role}`;
-  const who = role === "user" ? "SIZ" : "JARVIS";
+  const who = role === "user" ? "SIZ" : provider ? `JARVIS · ${escapeHtml(provider)}` : "JARVIS";
   el.innerHTML = `<div class="who">${who}</div><div class="bubble">${formatText(text)}</div>`;
   if (actions.length) {
     const box = document.createElement("div");
@@ -116,7 +116,7 @@ async function send(text) {
       addMessage("bot error", "⚠ " + msg);
       setState("idle");
     } else {
-      addMessage("bot", data.answer, data.actions || [], data.links || []);
+      addMessage("bot", data.answer, data.actions || [], data.links || [], data.provider || "");
       if (voiceOn) await speak(data.answer); else setState("idle");
     }
   } catch (e) {

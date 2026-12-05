@@ -17,7 +17,8 @@ services:
       - key: JARVIS_DAILY_LIMIT
         value: "200"
       # Quyidagilarni Render o'zi so'raydi (maxfiy, repo'ga yozilmaydi).
-      # Claude ishlatmoqchi bo'lsangiz, keyinroq Environment bo'limida ANTHROPIC_API_KEY qo'shing.
+      # Zaxira AI'lar (ixtiyoriy) — servisning Environment bo'limida qo'shing:
+      #   GROQ_API_KEY (bepul: https://console.groq.com/keys), ANTHROPIC_API_KEY (pullik)
       - key: GEMINI_API_KEY   # bepul: https://aistudio.google.com/apikey
         sync: false
       - key: JARVIS_PASSWORD

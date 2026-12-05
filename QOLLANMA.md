@@ -46,10 +46,16 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 
 **Qaysi AI ishlaydi:**
 
-| AI | Narxi | Qachon ishlatiladi |
-|---|---|---|
-| Google Gemini (Flash) | **Bepul** (kunlik limit bilan) | `GEMINI_API_KEY` berilsa |
-| Claude (Opus 5.5) | Pullik, kuchliroq | Faqat `ANTHROPIC_API_KEY` berilsa yoki `JARVIS_PROVIDER=claude` |
+| Tartib | AI | Narxi | Kalit |
+|:---:|---|---|---|
+| 1 | Google Gemini (Flash) | **Bepul** (kunlik limit bilan) | `GEMINI_API_KEY` |
+| 2 | Groq (gpt-oss-120b) | **Bepul** (kunlik limit bilan), juda tez | `GROQ_API_KEY` |
+| 3 | Claude (Opus 5.5) | Pullik, eng kuchli | `ANTHROPIC_API_KEY` |
+
+**AI zanjiri:** kaliti berilgan AI'lar shu tartibda ishlaydi. Gemini'ning limiti tugasa yoki xato bersa,
+Jarvis **avtomatik** Groq'ga, u ham ishlamasa Claude'ga o'tadi — suhbat konteksti saqlanadi.
+Limiti tugagan AI 10 daqiqa chetlab o'tiladi, keyin yana sinab ko'riladi.
+Saytda har bir javob ustida qaysi AI javob bergani ko'rinadi (masalan, `JARVIS · Groq`).
 
 ---
 
@@ -81,13 +87,18 @@ python --version
 > ℹ️ Bepul tarifda Google so'rovlaringizni modellarini yaxshilash uchun ishlatishi mumkin —
 > shaxsiy ma'lumotlarni yozmang. Kunlik limitni AI Studio'da ko'rasiz.
 
+### Zaxira bepul AI: Groq kaliti (tavsiya etiladi)
+1. https://console.groq.com/keys sahifasiga kiring (Google yoki GitHub bilan).
+2. **Create API Key** → nom bering (masalan `jarvis`) → kalitni nusxalang (`gsk_...` bilan boshlanadi).
+3. `.env` fayliga `GROQ_API_KEY=gsk_...` deb yozing (Render'da — servisning **Environment** bo'limiga).
+
 <details>
 <summary><b>Claude kalitini olish (ixtiyoriy, pullik)</b></summary>
 
 1. https://console.anthropic.com da ro'yxatdan o'ting.
 2. **Settings → Billing** — Visa/Mastercard bilan kamida $5 kredit sotib oling.
 3. **API Keys → Create Key** — `sk-ant-...` kalitni nusxalang (faqat bir marta ko'rsatiladi).
-4. `.env` fayliga `ANTHROPIC_API_KEY=...` deb yozing. Ikkala kalit bo'lsa, `JARVIS_PROVIDER=claude` qo'shing.
+4. `.env` fayliga `ANTHROPIC_API_KEY=...` deb yozing. Claude birinchi bo'lsin desangiz: `JARVIS_PROVIDERS=claude,gemini,groq`.
 
 </details>
 
@@ -177,6 +188,9 @@ Saytni telefon yoki boshqa kompyuterdan ham ochish uchun uni bepul Render.com'ga
    - **Username:** istalgan narsa
    - **Password:** `JARVIS_PASSWORD` qiymati
 
+**Zaxira AI (Groq) qo'shish:** Render → `jarvis-ai` servisi → **Environment** → **Add Environment Variable** →
+Key: `GROQ_API_KEY`, Value: Groq kalitingiz → **Save, rebuild, and deploy**.
+
 **Bilib qo'ying:**
 - GitHub'ga har safar push qilsangiz, Render saytni avtomatik yangilaydi.
 - Bepul server 15 daqiqa ishlatilmasa uxlaydi — keyingi ochilishda ~1 daqiqa kutasiz.
@@ -191,8 +205,10 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 | O'zgaruvchi | Vazifasi | Standart qiymat |
 |---|---|---|
 | `GEMINI_API_KEY` | Bepul Gemini kaliti | — |
+| `GROQ_API_KEY` | Bepul zaxira Groq kaliti | — |
 | `ANTHROPIC_API_KEY` | Claude kaliti (pullik) | — |
-| `JARVIS_PROVIDER` | `gemini` yoki `claude` — majburan tanlash | kalitga qarab |
+| `JARVIS_PROVIDERS` | AI'lar tartibi, masalan `gemini,groq,claude` | kaliti borlari, bepullari oldin |
+| `GROQ_MODEL` | Groq modeli | `openai/gpt-oss-120b` |
 | `GEMINI_MODEL` | Gemini modeli | `gemini-flash-latest` |
 | `GEMINI_FALLBACK_MODEL` | Limit tugaganda o'tiladigan model | `gemini-flash-lite-latest` |
 | `JARVIS_PUBLIC` | `1` — internetdagi rejim (xavfli amallar o'chadi) | o'chiq |
@@ -209,8 +225,9 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 
 ```
 jarvis-ai/
-├── jarvis.py            # Claude yordamchisi + terminal rejimi + AI tanlash
+├── jarvis.py            # Claude yordamchisi + AI zanjiri + terminal rejimi
 ├── gemini_provider.py   # Bepul Gemini yordamchisi
+├── groq_provider.py     # Bepul zaxira: Groq yordamchisi
 ├── common.py            # Umumiy: Jarvis xarakteri (system prompt), xatolar
 ├── tools.py             # Kompyuterdagi amallar (dastur ochish, YouTube, eslatmalar...)
 ├── voice.py             # Terminal ovozli rejimi: eshitish va gapirish
@@ -228,7 +245,7 @@ jarvis-ai/
 
 **Qanday ishlaydi:**
 ```
-Siz (brauzer) ──► server.py ──► Gemini / Claude
+Siz (brauzer) ──► server.py ──► Gemini ─(limit)─► Groq ─(limit)─► Claude
                      │              │
                      │      "kalkulyatorni och" kerak
                      │              ▼
@@ -295,7 +312,7 @@ va `fns = [...]` ro'yxatiga `random_number` ni qo'shing.
 | `pip install` da PyAudio xatosi | `pip install -r requirements-web.txt` — veb sayt PyAudio'siz ishlaydi |
 | "GEMINI_API_KEY topilmadi" | `.env` fayli loyiha papkasida ekanini va kalit to'g'ri yozilganini tekshiring, serverni qayta ishga tushiring |
 | "Gemini kaliti noto'g'ri" | AI Studio'dan kalitni qaytadan nusxalang (bo'sh joylarsiz) |
-| "Bepul limit tugadi" | Kuting (limit har kuni yangilanadi) yoki Claude kalitini qo'shing |
+| "Barcha bepul AI'larning limiti tugadi" | Kuting (limitlar har kuni yangilanadi), `GROQ_API_KEY` qo'shilganini tekshiring yoki Claude kalitini qo'shing |
 | 🎙 tugmasi ishlamaydi | Chrome yoki Edge ishlating; manzil satridagi 🔒 → mikrofonga ruxsat bering |
 | Ovoz chiqmayapti | 🔊 yoqilganini va kompyuter ovozi o'chiq emasligini tekshiring |
 | Render'da "Deploy failed" | Render → servis → **Logs** — oxirgi qizil qatorlarni o'qing |

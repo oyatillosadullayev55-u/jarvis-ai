@@ -35,6 +35,18 @@ class GeminiJarvis:
         self._chat = None
         self._model = MODEL
         self._search = True  # Google qidiruvi (model qo'llamasa, o'zi o'chadi)
+        self._pending: list = []  # chat yaratilishidan oldin kelgan boshqa AI suhbati
+
+    def seed(self, pairs: list[tuple[str, str]]) -> None:
+        """Boshqa AI bilan bo'lgan suhbatni tarixga qo'shadi (AI almashganda kontekst yo'qolmasin)."""
+        contents = []
+        for user_text, answer in pairs:
+            contents.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
+            contents.append(types.Content(role="model", parts=[types.Part(text=answer)]))
+        if self._chat is None:
+            self._pending += contents
+        else:
+            self._new_chat(self._chat.get_history() + contents)
 
     # ---- Gemini chaqira oladigan funksiyalar (docstring = tavsif) ----
     def _functions(self) -> list:
@@ -103,7 +115,8 @@ class GeminiJarvis:
             if not key:
                 raise JarvisError(401, "GEMINI_API_KEY topilmadi. Bepul kalitni https://aistudio.google.com/apikey dan oling.")
             self._client = genai.Client(api_key=key)
-            self._new_chat()
+            self._new_chat(self._pending)
+            self._pending = []
 
         response = None
         for _ in range(3):

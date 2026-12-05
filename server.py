@@ -165,7 +165,7 @@ def chat(body: ChatIn, request: Request) -> dict:
             raise HTTPException(503, "Anthropic serveriga ulanib bo'lmadi.")
         except TypeError:  # kalit umuman berilmagan bo'lsa SDK shunday xato beradi
             raise HTTPException(401, "API kalit topilmadi. GEMINI_API_KEY (bepul) yoki ANTHROPIC_API_KEY ni sozlab, serverni qayta ishga tushiring.")
-    return {"answer": answer, "actions": jarvis.last_actions, "links": jarvis.last_links}
+    return {"answer": answer, "actions": jarvis.last_actions, "links": jarvis.last_links, "provider": jarvis.last_provider}
 
 
 @app.post("/api/reset")
