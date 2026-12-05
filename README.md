@@ -12,7 +12,12 @@ O'zbek tilida gaplashadi, ovoz bilan boshqariladi. Uch xil AI bilan ishlaydi:
 
 Kaliti berilgan AI'lar zanjir bo'lib ishlaydi: Gemini limiti tugasa — avtomatik Groq, keyin Claude (tartib: `JARVIS_PROVIDERS=gemini,groq,claude`).
 
+[![CI](https://github.com/oyatillosadullayev55-u/jarvis-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/oyatillosadullayev55-u/jarvis-ai/actions/workflows/ci.yml)
+
 ## Imkoniyatlar
+- ⚡ Jonli javob — so'zma-so'z chiqadi (streaming)
+- 🧠 Doimiy xotira — suhbat va eslatmalar saqlanadi (SQLite / Postgres)
+- 🌤 Ob-havo, 💱 valyuta kursi (Markaziy bank), 🧮 aniq hisob-kitob
 - 💬 Har qanday savolga javob, suhbatni eslab qoladi
 - 🌐 Internetdan qidirish (yangiliklar, ob-havo, kurslar)
 - 🖥 Dasturlarni ochish: notepad, calculator, vscode, chrome, explorer, paint, cmd, settings, task manager
@@ -91,3 +96,11 @@ Yangi qobiliyat qo'shish uchun `tools.py` da:
 1. funksiya yozing,
 2. `TOOL_DEFINITIONS` ga ta'rifini qo'shing,
 3. `HANDLERS` ga ulang.
+
+## 🧪 Dasturchilar uchun
+```powershell
+pip install -r requirements-dev.txt
+pytest          # 48 ta test
+ruff check .    # kod uslubi
+```
+Tuzilma va yangi qobiliyat qo'shish: [QOLLANMA.md](QOLLANMA.md) (7–8-bo'limlar).

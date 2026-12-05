@@ -1,9 +1,13 @@
-# Faqat veb sayt uchun (serverda mikrofon/karnay kutubxonalari kerak emas)
+# Veb sayt uchun (Render shu faylni o'rnatadi)
 anthropic>=1.1.0
 google-genai
 groq
 python-dotenv
 psutil
+requests
 edge-tts
 fastapi
 uvicorn
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+tzdata

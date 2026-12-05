@@ -1,15 +1,5 @@
-anthropic>=1.1.0
-google-genai
-groq
-python-dotenv
-psutil
-edge-tts
-
-# Veb sayt uchun
-fastapi
-uvicorn
-
-# Terminal ovozli rejimi uchun (python jarvis.py --voice)
+# Hammasi: veb sayt + terminal ovozli rejimi
+-r requirements-web.txt
 SpeechRecognition
 PyAudio
 pygame

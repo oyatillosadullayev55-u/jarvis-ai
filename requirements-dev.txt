@@ -1,0 +1,5 @@
+# Dasturchi uchun: testlar va kod tekshiruvi
+-r requirements-web.txt
+pytest
+httpx
+ruff

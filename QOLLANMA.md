@@ -36,10 +36,18 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 | Suhbat, savol-javob | "Python nima?" | ✅ | ✅ |
 | Internetdan qidirish | "Bugun Toshkentda ob-havo qanday?" | ✅ | ✅ |
 | Vaqt va sana | "Soat necha bo'ldi?" | ✅ | ✅ |
+| Ob-havo (3 kunlik) | "Samarqandda ob-havo qanday?" | ✅ | ✅ |
+| Valyuta kursi (Markaziy bank) | "Dollar kursi qancha?" | ✅ | ✅ |
+| Aniq hisob-kitob | "1 250 000 ning 12 foizi?" | ✅ | ✅ |
 | YouTube / saytlar | "YouTube'da lo-fi musiqa qo'y" | ✅ ochadi | ✅ havola tugmasi |
 | Dastur ochish | "Kalkulyatorni och" | ✅ | ❌ |
 | Kompyuter holati | "Kompyuterim holati qanday?" | ✅ | ❌ |
-| Eslatmalar | "Ertaga 10 da uchrashuv borligini eslab qol" | ✅ | ❌ |
+| Eslatmalar (doimiy xotirada) | "Ertaga 10 da uchrashuv borligini eslab qol" | ✅ | ✅ |
+
+**Senior imkoniyatlar:**
+- ⚡ **Jonli javob** — javob so'zma-so'z chiqadi (ChatGPT kabi), kutib o'tirmaysiz.
+- 🧠 **Doimiy xotira** — sahifani yangilasangiz ham suhbat joyida; eslatmalar saqlanadi.
+- 🔁 **AI zanjiri** — bir AI'ning limiti tugasa, keyingisi avtomatik javob beradi.
 
 > Internetdagi saytda kompyuterni boshqaradigan amallar ataylab o'chirilgan — aks holda ular
 > sizning emas, hosting serverining kompyuterida bajarilardi.
@@ -188,6 +196,14 @@ Saytni telefon yoki boshqa kompyuterdan ham ochish uchun uni bepul Render.com'ga
    - **Username:** istalgan narsa
    - **Password:** `JARVIS_PASSWORD` qiymati
 
+**Doimiy xotira (tavsiya etiladi):** bepul Render serveri qayta ishga tushganda lokal fayllar o'chadi.
+Suhbatlar va eslatmalar saqlanib qolishi uchun bepul Postgres ulang:
+1. https://neon.tech da (GitHub bilan) ro'yxatdan o'ting → **Create project** (region: Europe).
+2. **Connection string** ni nusxalang (`postgresql://...` bilan boshlanadi).
+3. Render → `jarvis-ai` → **Environment** → `DATABASE_URL` = shu qator → **Save, rebuild, and deploy**.
+
+Saytdagi `/api/config` sahifasida `"memory": "postgres"` ko'rinsa — ulandi.
+
 **Zaxira AI (Groq) qo'shish:** Render → `jarvis-ai` servisi → **Environment** → **Add Environment Variable** →
 Key: `GROQ_API_KEY`, Value: Groq kalitingiz → **Save, rebuild, and deploy**.
 
@@ -215,6 +231,9 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 | `JARVIS_PASSWORD` | Saytga kirish paroli (`JARVIS_PUBLIC=1` da majburiy) | — |
 | `JARVIS_DAILY_LIMIT` | Bir kunda jami savollar soni | `200` |
 | `JARVIS_PER_MINUTE_LIMIT` | Bir kishidan daqiqasiga savollar | `10` |
+| `DATABASE_URL` | Doimiy xotira (Postgres). Bo'lmasa — lokal `jarvis.db` (SQLite) | SQLite |
+| `JARVIS_HISTORY_TURNS` | AI eslab qoladigan oxirgi savol-javoblar soni | `20` |
+| `JARVIS_TZ` | Vaqt zonasi | `Asia/Tashkent` |
 | `JARVIS_VOICE` | Ovoz: `uz-UZ-SardorNeural` (erkak) yoki `uz-UZ-MadinaNeural` (ayol) | Sardor |
 | `JARVIS_LISTEN_LANG` | Terminal ovozli rejimida eshitish tili | `uz-UZ` |
 | `PORT` | Server porti | `8000` |
@@ -225,82 +244,70 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 
 ```
 jarvis-ai/
-├── jarvis.py            # Claude yordamchisi + AI zanjiri + terminal rejimi
-├── gemini_provider.py   # Bepul Gemini yordamchisi
-├── groq_provider.py     # Bepul zaxira: Groq yordamchisi
-├── common.py            # Umumiy: Jarvis xarakteri (system prompt), xatolar
-├── tools.py             # Kompyuterdagi amallar (dastur ochish, YouTube, eslatmalar...)
-├── voice.py             # Terminal ovozli rejimi: eshitish va gapirish
-├── server.py            # Veb sayt serveri (FastAPI): parol, limitlar, API
-├── static/
-│   ├── index.html       # Sayt sahifasi
-│   ├── style.css        # Dizayn (HUD uslubi)
-│   └── app.js           # Sayt mantig'i: chat, mikrofon, ovoz
-├── render.yaml          # Render.com sozlamasi
-├── requirements.txt     # Barcha kutubxonalar
-├── requirements-web.txt # Faqat veb sayt uchun kutubxonalar
-├── .env.example         # Sozlamalar namunasi (.env ga nusxalanadi)
-└── .vscode/launch.json  # VS Code'da F5 bilan ishga tushirish
+├── server.py                # Veb saytni ishga tushirish: python server.py
+├── jarvis.py                # Terminal rejimi: python jarvis.py [--voice]
+├── app/
+│   ├── config.py            # Barcha sozlamalar (.env dan)
+│   ├── common.py            # Jarvis xarakteri (system prompt), xatolar, ToolContext
+│   ├── tools.py             # Qobiliyatlar: ob-havo, valyuta, kalkulyator, YouTube, eslatmalar...
+│   ├── chain.py             # AI zanjiri: Gemini -> Groq -> Claude, kontekstni uzatish
+│   ├── memory.py            # Doimiy xotira: SQLite (lokal) yoki Postgres (internet)
+│   ├── server.py            # FastAPI: parol, limitlar, jonli javob (SSE), tarix, ovoz
+│   ├── cli.py, voice.py     # Terminal va ovozli rejim
+│   ├── providers/           # Har bir AI: gemini.py, groq.py, claude.py (hammasi streaming)
+│   └── static/              # Sayt: index.html, style.css, app.js
+├── tests/                   # 48 ta avtomatik test (pytest)
+├── .github/workflows/ci.yml # Har push'da testlar GitHub'da o'zi ishlaydi
+├── render.yaml              # Render.com sozlamasi
+├── requirements*.txt        # Kutubxonalar (web / hammasi / dasturchi)
+└── pyproject.toml           # pytest va ruff sozlamalari
 ```
 
 **Qanday ishlaydi:**
 ```
-Siz (brauzer) ──► server.py ──► Gemini ─(limit)─► Groq ─(limit)─► Claude
-                     │              │
-                     │      "kalkulyatorni och" kerak
-                     │              ▼
-                     │         tools.py (amalni bajaradi)
-                     ▼
-               javob + o'zbekcha ovoz (edge-tts)
+Brauzer ──(SSE: javob bo'laklab)──► app/server.py ──► app/chain.py ──► Gemini ─(limit)─► Groq ─(limit)─► Claude
+                                         │                  │
+                                         │                  └─► app/tools.py (ob-havo, valyuta, hisob...)
+                                         ▼
+                                   app/memory.py (suhbat + eslatmalar)
 ```
+
+### Testlarni ishga tushirish
+```powershell
+pip install -r requirements-dev.txt
+```
+```powershell
+pytest
+```
+```powershell
+ruff check .
+```
+GitHub'ga push qilganingizda xuddi shu tekshiruvlar **Actions** bo'limida avtomatik ishlaydi (yashil ✅ — hammasi joyida).
 
 ---
 
 ## 8. Yangi qobiliyat qo'shish
 
-Misol: "tasodifiy son ayt" qobiliyati.
+Barcha AI'lar (Gemini, Groq, Claude) toollarni **bitta ro'yxatdan** oladi — qo'shish uchun faqat `app/tools.py` ni o'zgartirasiz.
 
-**1-qadam.** `tools.py` da funksiya yozing:
+Misol: "tasodifiy son" qobiliyati.
+
+**1-qadam.** `app/tools.py` da funksiya yozing (birinchi parametr doim `ctx`):
 ```python
 import random
 
-def random_number(max_value: int) -> str:
-    return str(random.randint(1, max_value))
+def random_number(ctx: ToolContext, max_value: str) -> str:
+    return str(random.randint(1, int(max_value)))
 ```
 
-**2-qadam.** Xuddi shu faylda `HANDLERS` ga qo'shing:
+**2-qadam.** Xuddi shu fayldagi `TOOLS` ro'yxatiga qo'shing:
 ```python
-HANDLERS = {
-    ...
-    "random_number": random_number,
-}
+Tool("random_number", "1 dan max_value gacha tasodifiy son.",
+     _params(max_value="Eng katta son"), random_number, label="🎲 son"),
 ```
+`public_ok=False` qo'shsangiz, bu tool faqat kompyuteringizda ishlaydi (internetdagi saytda yo'q).
 
-**3-qadam (Claude uchun).** `TOOL_DEFINITIONS` ro'yxatiga tavsif qo'shing:
-```python
-{
-    "name": "random_number",
-    "description": "1 dan max_value gacha tasodifiy son qaytaradi.",
-    "input_schema": {
-        "type": "object",
-        "properties": {"max_value": {"type": "integer", "description": "Eng katta son"}},
-        "required": ["max_value"],
-        "additionalProperties": False,
-    },
-    "strict": True,
-},
-```
-
-**4-qadam (Gemini uchun).** `gemini_provider.py` dagi `_functions()` ichiga qo'shing:
-```python
-def random_number(max_value: int) -> str:
-    """1 dan max_value gacha tasodifiy son qaytaradi."""
-    self.last_actions.append("random_number")
-    return T.random_number(max_value)
-```
-va `fns = [...]` ro'yxatiga `random_number` ni qo'shing.
-
-**5-qadam.** Serverni qayta ishga tushiring va so'rang: *"1 dan 100 gacha tasodifiy son ayt"*.
+**3-qadam.** `tests/test_tools.py` ga test yozing va `pytest` ni ishga tushiring.
 
 ---
 

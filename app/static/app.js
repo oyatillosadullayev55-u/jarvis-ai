@@ -4,11 +4,7 @@ const chat = $("chat"), input = $("input"), form = $("form"), micBtn = $("mic"),
 const reactor = $("reactor"), reactorWrap = document.querySelector(".reactor-wrap");
 const statusEl = $("status"), statusDot = $("status-dot"), suggestions = $("suggestions");
 
-const ACTION_NAMES = {
-  get_datetime: "🕒 vaqt", open_website: "🌐 sayt", youtube_search: "▶ YouTube",
-  open_app: "🖥 dastur", system_status: "📊 tizim", save_note: "📝 eslatma",
-  read_notes: "📖 eslatmalar", web_search: "🔎 internet",
-};
+let ACTION_NAMES = { web_search: "🔎 internet" };  // serverdan to'ldiriladi (/api/config)
 
 let sessionId = localStorage.getItem("jarvis_session") || newSessionId();
 let voiceOn = localStorage.getItem("jarvis_voice") !== "off";
@@ -48,13 +44,9 @@ function formatText(s) {
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 
-function addMessage(role, text, actions = [], links = [], provider = "") {
-  reactorWrap.classList.add("compact");
-  suggestions.style.display = "none";
-  const el = document.createElement("div");
-  el.className = `msg ${role}`;
-  const who = role === "user" ? "SIZ" : provider ? `JARVIS · ${escapeHtml(provider)}` : "JARVIS";
-  el.innerHTML = `<div class="who">${who}</div><div class="bubble">${formatText(text)}</div>`;
+function renderExtras(el, actions = [], links = [], provider = "") {
+  el.querySelectorAll(".actions, .links").forEach((x) => x.remove());
+  if (provider) el.querySelector(".who").textContent = `JARVIS · ${provider}`;
   if (actions.length) {
     const box = document.createElement("div");
     box.className = "actions";
@@ -79,8 +71,18 @@ function addMessage(role, text, actions = [], links = [], provider = "") {
     });
     el.appendChild(box);
   }
+}
+
+function addMessage(role, text, actions = [], links = [], provider = "", animate = true) {
+  reactorWrap.classList.add("compact");
+  suggestions.style.display = "none";
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  if (!animate) el.style.animation = "none";
+  el.innerHTML = `<div class="who">${role === "user" ? "SIZ" : "JARVIS"}</div><div class="bubble">${formatText(text)}</div>`;
+  if (role !== "user") renderExtras(el, actions, links, provider);
   chat.appendChild(el);
-  el.scrollIntoView({ behavior: "smooth", block: "end" });
+  el.scrollIntoView({ behavior: animate ? "smooth" : "auto", block: "end" });
   return el;
 }
 
@@ -93,7 +95,26 @@ function addTyping() {
   return el;
 }
 
-// ---------- Yuborish ----------
+// ---------- Jonli javob (SSE oqimi) ----------
+async function* readEvents(res) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 2);
+      if (line.startsWith("data:")) {
+        try { yield JSON.parse(line.slice(5)); } catch { /* buzilgan bo'lak */ }
+      }
+    }
+  }
+}
+
 async function send(text) {
   text = text.trim();
   if (!text || busy) return;
@@ -102,35 +123,65 @@ async function send(text) {
   addMessage("user", text);
   input.value = "";
   setState("thinking");
-  const typing = addTyping();
+  let typing = addTyping();
+  let botEl = null, answer = "", finished = false;
+  const showError = (msg) => {
+    if (typing) { typing.remove(); typing = null; }
+    addMessage("bot error", "⚠ " + msg);
+  };
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId, message: text }),
     });
-    const data = await res.json().catch(() => ({}));
-    typing.remove();
     if (!res.ok) {
-      const msg = typeof data.detail === "string" ? data.detail : `Server xatosi (${res.status})`;
-      addMessage("bot error", "⚠ " + msg);
-      setState("idle");
+      const data = await res.json().catch(() => ({}));
+      showError(typeof data.detail === "string" ? data.detail : `Server xatosi (${res.status})`);
     } else {
-      addMessage("bot", data.answer, data.actions || [], data.links || [], data.provider || "");
-      if (voiceOn) await speak(data.answer); else setState("idle");
+      for await (const ev of readEvents(res)) {
+        if (ev.type === "delta") {
+          if (typing) { typing.remove(); typing = null; }
+          if (!botEl) botEl = addMessage("bot", "");
+          answer += ev.text;
+          botEl.querySelector(".bubble").innerHTML = formatText(answer);
+          botEl.scrollIntoView({ block: "end" });
+        } else if (ev.type === "done") {
+          finished = true;
+          if (typing) { typing.remove(); typing = null; }
+          if (!botEl) botEl = addMessage("bot", answer);
+          renderExtras(botEl, ev.actions || [], ev.links || [], ev.provider || "");
+        } else if (ev.type === "error") {
+          showError(ev.message || "Xato");
+        }
+      }
+      if (!finished && !botEl && typing) showError("Javob kelmadi. Qayta urinib ko'ring.");
     }
   } catch (e) {
-    typing.remove();
-    addMessage("bot error", "⚠ Serverga ulanib bo'lmadi. server.py ishlayaptimi?");
-    setState("idle");
+    showError("Serverga ulanib bo'lmadi. Internet yoki server ishlayotganini tekshiring.");
   } finally {
+    if (typing) typing.remove();
     busy = false; sendBtn.disabled = false;
     input.focus();
   }
+  if (finished && voiceOn && answer) await speak(answer); else setState("idle");
 }
 
 form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
 document.querySelectorAll(".sugg").forEach((b) => b.addEventListener("click", () => send(b.textContent)));
+
+// ---------- Oldingi suhbatni yuklash (doimiy xotiradan) ----------
+async function loadHistory() {
+  try {
+    const res = await fetch(`/api/history?session_id=${encodeURIComponent(sessionId)}`);
+    if (!res.ok) return;
+    const { messages } = await res.json();
+    (messages || []).forEach((m) => {
+      addMessage("user", m.user_text, [], [], "", false);
+      addMessage("bot", m.answer, [], [], m.provider || "", false);
+    });
+  } catch { /* tarix bo'lmasa ham ishlayveradi */ }
+}
 
 // ---------- Ovoz chiqarish (server: edge-tts, o'zbekcha) ----------
 function cleanForSpeech(s) {
@@ -231,7 +282,9 @@ document.addEventListener("keydown", (e) => {
 
 // Internetdagi saytda kompyuterni boshqaradigan tayyor savollarni yashiramiz
 fetch("/api/config").then((r) => r.json()).then((cfg) => {
+  if (cfg.labels) ACTION_NAMES = cfg.labels;
   if (cfg.public) document.querySelectorAll(".sugg[data-local]").forEach((b) => b.remove());
 }).catch(() => {});
+loadHistory();
 
 input.focus();
