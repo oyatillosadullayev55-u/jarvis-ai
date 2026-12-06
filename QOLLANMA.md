@@ -228,7 +228,9 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 | `GEMINI_MODEL` | Gemini modeli | `gemini-flash-latest` |
 | `GEMINI_FALLBACK_MODEL` | Limit tugaganda o'tiladigan model | `gemini-flash-lite-latest` |
 | `JARVIS_PUBLIC` | `1` — internetdagi rejim (xavfli amallar o'chadi) | o'chiq |
-| `JARVIS_PASSWORD` | Saytga kirish paroli (`JARVIS_PUBLIC=1` da majburiy) | — |
+| `JARVIS_PASSWORD` | Saytga kirish paroli (`JARVIS_PUBLIC=1` da majburiy, `JARVIS_OPEN=1` bo'lmasa) | — |
+| `JARVIS_OPEN` | `1` — ochiq demo: parolsiz kirish, faqat kunlik/daqiqalik limitlar himoya qiladi | o'chiq |
+| `GEMINI_SEARCH` | `0` — Gemini'ning Google qidiruvini o'chiradi (bepul tarifda limiti 0 bo'lishi mumkin) | yoqiq |
 | `JARVIS_DAILY_LIMIT` | Bir kunda jami savollar soni | `200` |
 | `JARVIS_PER_MINUTE_LIMIT` | Bir kishidan daqiqasiga savollar | `10` |
 | `DATABASE_URL` | Doimiy xotira (Postgres). Bo'lmasa — lokal `jarvis.db` (SQLite) | SQLite |

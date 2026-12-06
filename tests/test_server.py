@@ -34,6 +34,16 @@ def test_password_protection(store):
     assert c.get("/healthz").json() == {"ok": True}  # Render tekshiruvi uchun ochiq
 
 
+def test_open_demo_needs_no_password(store, fake_providers):
+    fake_providers(gemini={"reply": "Salom ser"})
+    c = TestClient(create_app(Settings(public=True, password="", open_access=True, daily_limit=1,
+                                       per_minute_limit=100), store))
+    assert c.get("/").status_code == 200
+    assert c.post("/api/chat/stream", json={"session_id": SID, "message": "salom"}).status_code == 200
+    # API kalitni kunlik limit himoya qiladi
+    assert c.post("/api/chat/stream", json={"session_id": SID, "message": "yana"}).status_code == 429
+
+
 def test_stream_chat(store, fake_providers):
     fake_providers(gemini={"reply": "Salom ser"})
     c = make_client(store)

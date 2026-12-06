@@ -106,10 +106,10 @@ def _sse(data: dict) -> str:
 
 def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastAPI:
     cfg = cfg or settings()
-    if cfg.public and len(cfg.password) < 6:
+    if cfg.public and not cfg.open_access and len(cfg.password) < 6:
         raise SystemExit(
             "JARVIS_PUBLIC=1 bo'lsa, JARVIS_PASSWORD kamida 6 belgi bo'lishi shart "
-            "(aks holda istalgan odam API kalitingizdan foydalana oladi)."
+            "(yoki ochiq demo uchun JARVIS_OPEN=1 — unda faqat limitlar himoya qiladi)."
         )
     store = store if store is not None else get_store()
     sessions = Sessions(cfg, store)
@@ -118,7 +118,7 @@ def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastA
 
     @app.middleware("http")
     async def require_password(request: Request, call_next):
-        if not cfg.password or request.url.path == "/healthz":
+        if cfg.open_access or not cfg.password or request.url.path == "/healthz":
             return await call_next(request)
         header = request.headers.get("authorization", "")
         if header.startswith("Basic "):
