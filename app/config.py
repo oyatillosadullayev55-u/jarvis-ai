@@ -20,6 +20,8 @@ def _int(name: str, default: int) -> int:
 class Settings:
     public: bool = field(default_factory=lambda: os.getenv("JARVIS_PUBLIC") == "1")
     password: str = field(default_factory=lambda: os.getenv("JARVIS_PASSWORD", ""))
+    # Ochiq demo: parolsiz kirish (API kalitni kunlik va daqiqalik limitlar himoya qiladi)
+    open_access: bool = field(default_factory=lambda: os.getenv("JARVIS_OPEN") == "1")
     daily_limit: int = field(default_factory=lambda: _int("JARVIS_DAILY_LIMIT", 200))
     per_minute_limit: int = field(default_factory=lambda: _int("JARVIS_PER_MINUTE_LIMIT", 10))
     max_sessions: int = field(default_factory=lambda: _int("JARVIS_MAX_SESSIONS", 300))

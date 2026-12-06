@@ -12,9 +12,9 @@ from app.common import JarvisError, ToolContext, system_prompt
 from app.tools import available_tools, execute_tool
 
 # "latest" taxalluslari doim eng yangi bepul Flash modeliga ishora qiladi
-MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Asosiy modelning bepul limiti tugasa, shunga o'tamiz (limiti alohida)
-FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-flash-lite-latest")
+FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
 MAX_TOOL_ROUNDS = 8
 
 
@@ -35,7 +35,9 @@ class GeminiProvider:
         self.history: list[types.Content] = []
         self._client = None
         self._model = MODEL
-        self._search = True  # Google qidiruvi (model funksiyalar bilan birga qo'llamasa, o'zi o'chadi)
+        # Google qidiruvi (model funksiyalar bilan birga qo'llamasa, o'zi o'chadi).
+        # Bepul tarifda qidiruv limiti 0 bo'lishi mumkin — GEMINI_SEARCH=0 bilan butunlay o'chiriladi.
+        self._search = os.getenv("GEMINI_SEARCH", "1") != "0"
 
     def seed(self, pairs: list[tuple[str, str]]) -> None:
         for user_text, answer in pairs:
@@ -67,7 +69,9 @@ class GeminiProvider:
                 return first, it
             except errors.APIError as e:
                 key_problem = "api key" in (e.message or "").lower()
-                if e.code == 400 and self._search and not key_problem:
+                # 400: model qidiruvni funksiyalar bilan birga qo'llamaydi;
+                # 429: bepul tarifda Google qidiruvi limiti 0 — qidiruvsiz qayta urinamiz
+                if e.code in (400, 429) and self._search and not key_problem:
                     self._search = False
                     continue
                 if e.code == 429 and self._model != FALLBACK_MODEL:

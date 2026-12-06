@@ -11,7 +11,7 @@ from app.common import JarvisError, ToolContext  # noqa: E402
 from app.memory import Store  # noqa: E402
 
 API_ENV = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-           "JARVIS_PROVIDER", "JARVIS_PROVIDERS", "JARVIS_PUBLIC", "JARVIS_PASSWORD", "DATABASE_URL")
+           "JARVIS_PROVIDER", "JARVIS_PROVIDERS", "JARVIS_PUBLIC", "JARVIS_PASSWORD", "JARVIS_OPEN", "DATABASE_URL")
 
 
 @pytest.fixture(autouse=True)
