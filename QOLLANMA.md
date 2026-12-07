@@ -229,6 +229,30 @@ Key: `GROQ_API_KEY`, Value: Groq kalitingiz → **Save, rebuild, and deploy**.
 
 ---
 
+## 5.1. Telegram bot 🤖
+
+Jarvis Telegram'da ham ishlaydi: matn, **ovozli xabar** (ovoz bilan javob beradi), rasm va fayllar.
+
+1. Telegram'da **@BotFather** ga yozing → `/newbot` → bot nomi (masalan *Jarvis*) va username (masalan *mening_jarvis_bot*).
+2. BotFather bergan **token**ni nusxalang (`123456:ABC...` ko'rinishida). ⚠️ Uni hech kimga bermang.
+3. Render → `jarvis-ai` → **Environment** → `TELEGRAM_BOT_TOKEN` = token → **Save, rebuild, and deploy**.
+4. Botingizga Telegram'da `/start` yozing — u **sizning ID raqamingizni** aytadi.
+5. Render'da `TELEGRAM_ALLOWED_USERS` = shu ID (bir nechta bo'lsa vergul bilan) → saqlang.
+
+Tayyor! Endi bot faqat ruxsat berilganlarga javob beradi (begonalar API kalitingizni ishlata olmaydi).
+
+| Nima yuborasiz | Jarvis nima qiladi |
+|---|---|
+| Matn | Javob jonli chiqadi (xabar yangilanib boradi), chiroyli formatda |
+| 🎙 Ovozli xabar | Eshitib matnga aylantiradi (Groq Whisper / Gemini), javobni **matn + ovoz** bilan beradi |
+| 🖼 Rasm (izoh bilan yoki izohsiz) | Rasmda nima borligini aytadi / savolga javob beradi |
+| 📄 PDF, Word, matn fayl | O'qib, tahlil qiladi |
+| `/new` | Yangi suhbat |
+
+> Bepul Render serveri uxlab qolgan bo'lsa, birinchi xabarga javob ~1 daqiqa kechikishi mumkin.
+
+---
+
 ## 6. Sozlamalar
 
 Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida (internetda) yoziladi.
@@ -250,6 +274,8 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 | `DATABASE_URL` | Doimiy xotira (Postgres). Bo'lmasa — lokal `jarvis.db` (SQLite) | SQLite |
 | `JARVIS_HISTORY_TURNS` | AI eslab qoladigan oxirgi savol-javoblar soni | `20` |
 | `JARVIS_TZ` | Vaqt zonasi | `Asia/Tashkent` |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot tokeni (@BotFather) | — |
+| `TELEGRAM_ALLOWED_USERS` | Botdan foydalanishi mumkin bo'lgan Telegram ID'lar, vergul bilan | — |
 | `JARVIS_VOICE` | Ovoz: `uz-UZ-SardorNeural` (erkak) yoki `uz-UZ-MadinaNeural` (ayol) | Sardor |
 | `JARVIS_LISTEN_LANG` | Terminal ovozli rejimida eshitish tili | `uz-UZ` |
 | `PORT` | Server porti | `8000` |
@@ -269,6 +295,9 @@ jarvis-ai/
 │   ├── chain.py             # AI zanjiri: Gemini -> Groq -> Claude, kontekstni uzatish
 │   ├── memory.py            # Doimiy xotira: SQLite (lokal) yoki Postgres (internet)
 │   ├── server.py            # FastAPI: parol, limitlar, jonli javob (SSE), tarix, ovoz
+│   ├── telegram.py          # Telegram bot: webhook, jonli javob, ovoz, rasm, fayllar
+│   ├── speech.py            # Ovoz -> matn (Groq Whisper / Gemini), matn -> ovoz (edge-tts)
+│   ├── files.py             # Yuklangan fayllarni tekshirish, PDF/Word matnini ajratish
 │   ├── cli.py, voice.py     # Terminal va ovozli rejim
 │   ├── providers/           # Har bir AI: gemini.py, groq.py, claude.py (hammasi streaming)
 │   └── static/              # Sayt: index.html, style.css, app.js

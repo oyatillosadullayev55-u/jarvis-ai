@@ -15,6 +15,7 @@ Kaliti berilgan AI'lar zanjir bo'lib ishlaydi: Gemini limiti tugasa — avtomati
 [![CI](https://github.com/oyatillosadullayev55-u/jarvis-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/oyatillosadullayev55-u/jarvis-ai/actions/workflows/ci.yml)
 
 ## Imkoniyatlar
+- 🤖 **Telegram bot** — matn, ovozli xabar (ovoz bilan javob), rasm va fayllar ([qo'llanma](QOLLANMA.md#51-telegram-bot-))
 - ⚡ Jonli javob — so'zma-so'z chiqadi (streaming)
 - 🧠 Doimiy xotira — suhbat va eslatmalar saqlanadi (SQLite / Postgres)
 - 🌤 Ob-havo, 💱 valyuta kursi (Markaziy bank), 🧮 aniq hisob-kitob
