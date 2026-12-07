@@ -109,3 +109,12 @@ def test_config_hides_nothing_secret(store, monkeypatch):
     cfg = make_client(store).get("/api/config", auth=AUTH).json()
     assert cfg["public"] is True and cfg["providers"] == "Gemini" and cfg["memory"] == "sqlite"
     assert "super-secret-key" not in json.dumps(cfg)
+
+
+def test_long_pasted_text_is_accepted(store, fake_providers):
+    fake_providers(gemini={"reply": "tahlil"})
+    c = make_client(store)
+    long_text = "Bu maqola matni. " * 400  # ~6800 belgi: foydalanuvchi butun maqolani tashlashi mumkin
+    assert c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": long_text}).status_code == 200
+    too_long = "x" * 8001
+    assert c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": too_long}).status_code == 422

@@ -38,10 +38,49 @@ function setState(state) {
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+// Foydalanuvchi matni: faqat xavfsiz qilinadi, qatorlar saqlanadi
 function formatText(s) {
-  return escapeHtml(s)
+  return escapeHtml(s);
+}
+
+// Jarvis javobi: kichik va xavfsiz Markdown (avval hammasi escape qilinadi, keyin teglar qo'yiladi)
+function inlineMd(s) {
+  return s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+}
+
+function renderMarkdown(src) {
+  const lines = escapeHtml(src).split("\n");
+  const out = [];
+  let para = [], list = null, code = null;
+  const flushPara = () => { if (para.length) { out.push(`<p>${inlineMd(para.join("<br>"))}</p>`); para = []; } };
+  const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${inlineMd(i)}</li>`).join("")}</${list.tag}>`); list = null; } };
+  for (const line of lines) {
+    if (code !== null) {
+      if (/^\s*```/.test(line)) { out.push(`<pre><code>${code.join("\n")}</code></pre>`); code = null; }
+      else code.push(line);
+      continue;
+    }
+    if (/^\s*```/.test(line)) { flushPara(); flushList(); code = []; continue; }
+    const h = line.match(/^\s*(#{1,4})\s+(.*)$/);
+    const ul = line.match(/^\s*[-*•]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (h) { flushPara(); flushList(); out.push(`<h4>${inlineMd(h[2])}</h4>`); }
+    else if (ul || ol) {
+      flushPara();
+      const tag = ul ? "ul" : "ol";
+      if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
+      list.items.push((ul || ol)[1]);
+    } else if (!line.trim()) { flushPara(); flushList(); }
+    else { flushList(); para.push(line); }
+  }
+  if (code !== null) out.push(`<pre><code>${code.join("\n")}</code></pre>`);  // oqim hali tugamagan
+  flushPara(); flushList();
+  return out.join("");
 }
 
 function renderExtras(el, actions = [], links = [], provider = "") {
@@ -79,7 +118,8 @@ function addMessage(role, text, actions = [], links = [], provider = "", animate
   const el = document.createElement("div");
   el.className = `msg ${role}`;
   if (!animate) el.style.animation = "none";
-  el.innerHTML = `<div class="who">${role === "user" ? "SIZ" : "JARVIS"}</div><div class="bubble">${formatText(text)}</div>`;
+  const body = role === "user" ? formatText(text) : renderMarkdown(text);
+  el.innerHTML = `<div class="who">${role === "user" ? "SIZ" : "JARVIS"}</div><div class="bubble${role === "user" ? "" : " md"}">${body}</div>`;
   if (role !== "user") renderExtras(el, actions, links, provider);
   chat.appendChild(el);
   el.scrollIntoView({ behavior: animate ? "smooth" : "auto", block: "end" });
@@ -144,7 +184,7 @@ async function send(text) {
           if (typing) { typing.remove(); typing = null; }
           if (!botEl) botEl = addMessage("bot", "");
           answer += ev.text;
-          botEl.querySelector(".bubble").innerHTML = formatText(answer);
+          botEl.querySelector(".bubble").innerHTML = renderMarkdown(answer);
           botEl.scrollIntoView({ block: "end" });
         } else if (ev.type === "done") {
           finished = true;
@@ -167,7 +207,15 @@ async function send(text) {
   if (finished && voiceOn && answer) await speak(answer); else setState("idle");
 }
 
-form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); autoGrow(); });
+function autoGrow() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 180) + "px";
+}
+input.addEventListener("input", autoGrow);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+});
 document.querySelectorAll(".sugg").forEach((b) => b.addEventListener("click", () => send(b.textContent)));
 
 // ---------- Oldingi suhbatni yuklash (doimiy xotiradan) ----------
@@ -185,13 +233,23 @@ async function loadHistory() {
 
 // ---------- Ovoz chiqarish (server: edge-tts, o'zbekcha) ----------
 function cleanForSpeech(s) {
-  return s.replace(/https?:\/\/\S+/g, "").replace(/[*_#`>\[\]]/g, "").trim();
+  return s.replace(/```[\s\S]*?```/g, " ").replace(/https?:\/\/\S+/g, "")
+    .replace(/^\s*([-*•]|\d+[.)])\s+/gm, "").replace(/[*_#`>\[\]]/g, "").trim();
+}
+// Uzun javobda faqat qisqa mazmuni o'qiladi (to'liq matn ekranda turadi)
+function speechSummary(s) {
+  const firstBlock = s.split(/\n\s*\n|\n\s*#/)[0];
+  let text = cleanForSpeech(firstBlock || s);
+  if (text.length <= 450) return text;
+  const cut = text.slice(0, 450);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > 150 ? cut.slice(0, end + 1) : cut + "…";
 }
 function stopAudio() {
   if (audio) { audio.pause(); audio = null; }
 }
 async function speak(text) {
-  const clean = cleanForSpeech(text).slice(0, 3000);
+  const clean = speechSummary(text).slice(0, 1400);
   if (!clean) { setState("idle"); return; }
   try {
     setState("speaking");

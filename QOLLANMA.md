@@ -44,6 +44,11 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 | Kompyuter holati | "Kompyuterim holati qanday?" | ✅ | ❌ |
 | Eslatmalar (doimiy xotirada) | "Ertaga 10 da uchrashuv borligini eslab qol" | ✅ | ✅ |
 
+**Bilimdon suhbatdosh:** istalgan mavzu, shaxs, joy, tushuncha yoki bitta so'z yozing (masalan *"Samarqand"*,
+*"kvant kompyuter haqida"*, *"Alisher Navoiy"*) — Jarvis bilganini sarlavha va ro'yxatlar bilan batafsil aytib beradi.
+Uzun matn yoki maqolani tashlasangiz (8000 belgigacha), uni tahlil qilib, qisqa mazmuni va asosiy fikrlarini beradi.
+Ovoz yoqilgan bo'lsa, uzun javobning faqat qisqa mazmunini o'qiydi — to'liq matn ekranda qoladi.
+
 **Senior imkoniyatlar:**
 - ⚡ **Jonli javob** — javob so'zma-so'z chiqadi (ChatGPT kabi), kutib o'tirmaysiz.
 - 🧠 **Doimiy xotira** — sahifani yangilasangiz ham suhbat joyida; eslatmalar saqlanadi.

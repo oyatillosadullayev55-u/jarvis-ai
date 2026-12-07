@@ -31,7 +31,7 @@ SessionId = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 class ChatIn(BaseModel):
     session_id: str = SessionId
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=8000)  # uzun matn ham tashlash mumkin
 
 
 class ResetIn(BaseModel):

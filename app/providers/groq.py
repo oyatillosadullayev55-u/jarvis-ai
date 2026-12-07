@@ -40,7 +40,7 @@ class GroqProvider:
                     messages=[{"role": "system", "content": system_prompt(self.ctx.public)}] + messages,
                     tools=tools,
                     tool_choice="auto",
-                    max_completion_tokens=4096,
+                    max_completion_tokens=8192,
                     stream=True,
                 )
             except groq.AuthenticationError as e:

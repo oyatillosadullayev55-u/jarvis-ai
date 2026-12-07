@@ -129,3 +129,11 @@ def test_tool_schemas_are_consistent():
         assert t["eager_input_streaming"] is True
     names = [t["function"]["name"] for t in openai_tools(public=True)]
     assert "get_weather" in names and "system_status" not in names
+
+
+def test_system_prompt_asks_for_full_answers():
+    from app.common import system_prompt
+
+    p = system_prompt(public=False)
+    assert "batafsil" in p and "o'ylab topma" in p
+    assert "1-3 gap" not in p  # eski "qisqa javob" cheklovi olib tashlangan

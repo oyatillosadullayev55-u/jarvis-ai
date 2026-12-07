@@ -58,7 +58,7 @@ class ClaudeProvider:
                         system=system_prompt(self.ctx.public),
                         tools=tools,
                         messages=self.messages,
-                        output_config={"effort": "low"},  # tez javob; murakkab ishlar uchun "medium"
+                        output_config={"effort": "medium"},  # to'liq va o'ylangan javob; tezroq kerak bo'lsa "low"
                         # Model so'rovni rad etsa, server avtomatik boshqa modelga o'tkazadi
                         betas=["server-side-fallback-2026-07-01"],
                         fallbacks="default",
