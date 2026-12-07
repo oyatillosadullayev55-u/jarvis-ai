@@ -22,7 +22,6 @@ from app.common import Attachment, JarvisError
 from app.config import Settings, settings
 from app.files import parse_attachments
 from app.memory import Store, get_store
-from app.telegram import TelegramBot, parse_allowed
 from app.tools import ACTION_LABELS
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -137,18 +136,11 @@ def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastA
     store = store if store is not None else get_store()
     sessions = Sessions(cfg, store)
     limiter = RateLimiter(cfg.daily_limit, cfg.per_minute_limit)
-    bot: TelegramBot | None = None
-    if cfg.telegram_token:
-        bot = TelegramBot(cfg.telegram_token, sessions, limiter, store, cfg.voice, parse_allowed(cfg.telegram_allowed))
-        if cfg.public_url:  # webhook'ni fonda o'rnatamiz — server ishga tushishini kutdirmaymiz
-            threading.Thread(target=bot.setup_webhook, args=(cfg.public_url,), daemon=True).start()
     app = FastAPI(title="J.A.R.V.I.S.", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def require_password(request: Request, call_next):
-        # /telegram/webhook parol bilan emas, Telegram'ning maxfiy kaliti bilan himoyalangan
-        if (cfg.open_access or not cfg.password
-                or request.url.path in ("/healthz", "/telegram/webhook")):
+        if cfg.open_access or not cfg.password or request.url.path == "/healthz":
             return await call_next(request)
         header = request.headers.get("authorization", "")
         if header.startswith("Basic "):
@@ -169,20 +161,6 @@ def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastA
 
     @app.get("/healthz")
     def healthz() -> dict:
-        return {"ok": True}
-
-    @app.post("/telegram/webhook")
-    async def telegram_webhook(request: Request) -> dict:
-        if bot is None:
-            raise HTTPException(404, "Telegram bot sozlanmagan")
-        given = request.headers.get("x-telegram-bot-api-secret-token", "")
-        if not secrets.compare_digest(given.encode(), bot.secret.encode()):
-            raise HTTPException(403, "Noto'g'ri kalit")
-        try:
-            update = await request.json()
-        except ValueError:
-            raise HTTPException(400, "JSON emas") from None
-        bot.handle_update(update)  # javob fonda tayyorlanadi — Telegram kutib qolmaydi
         return {"ok": True}
 
     @app.get("/api/config")

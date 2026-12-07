@@ -19,7 +19,6 @@ services:
       # Quyidagilarni Render o'zi so'raydi (maxfiy, repo'ga yozilmaydi).
       # Zaxira AI'lar (ixtiyoriy) — servisning Environment bo'limida qo'shing:
       #   GROQ_API_KEY (bepul: https://console.groq.com/keys), ANTHROPIC_API_KEY (pullik)
-      # Telegram bot (ixtiyoriy): TELEGRAM_BOT_TOKEN (@BotFather), TELEGRAM_ALLOWED_USERS (ID'lar)
       - key: GEMINI_API_KEY   # bepul: https://aistudio.google.com/apikey
         sync: false
       - key: JARVIS_PASSWORD

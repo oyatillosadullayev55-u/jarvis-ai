@@ -32,13 +32,6 @@ class Settings:
         default_factory=lambda: os.getenv("DATABASE_URL") or f"sqlite:///{ROOT / 'jarvis.db'}"
     )
     history_turns: int = field(default_factory=lambda: _int("JARVIS_HISTORY_TURNS", 20))
-    # Telegram bot (ixtiyoriy): token @BotFather'dan, ruxsatli foydalanuvchilar ID'lari vergul bilan
-    telegram_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", "").strip())
-    telegram_allowed: str = field(default_factory=lambda: os.getenv("TELEGRAM_ALLOWED_USERS", ""))
-    # Saytning internetdagi manzili (Render buni RENDER_EXTERNAL_URL sifatida o'zi beradi)
-    public_url: str = field(
-        default_factory=lambda: os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL", "")
-    )
 
 
 def settings() -> Settings:
