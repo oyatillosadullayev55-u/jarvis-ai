@@ -51,8 +51,9 @@ class FakeProvider:
     def seed(self, pairs):
         self.seeded += pairs
 
-    def stream(self, text):
+    def stream(self, text, attachments=None):
         self.asked.append(text)
+        self.attachments = attachments or []
         if self.error and self.fail_after_chunks is None:
             raise self.error
         for i, word in enumerate(self.reply.split(" ")):

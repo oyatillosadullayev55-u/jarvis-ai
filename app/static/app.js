@@ -83,8 +83,23 @@ function renderMarkdown(src) {
   return out.join("");
 }
 
-function renderExtras(el, actions = [], links = [], provider = "") {
-  el.querySelectorAll(".actions, .links").forEach((x) => x.remove());
+function renderExtras(el, actions = [], links = [], provider = "", images = []) {
+  el.querySelectorAll(".actions, .links, .gen-images, .msg-tools").forEach((x) => x.remove());
+  if (images.length) {
+    const box = document.createElement("div");
+    box.className = "gen-images";
+    images.forEach((im) => {
+      if (!/^https:\/\//i.test(im.url)) return;
+      const a = document.createElement("a");
+      a.href = im.url; a.target = "_blank"; a.rel = "noopener";
+      const img = document.createElement("img");
+      img.src = im.url; img.alt = im.alt || "Jarvis chizgan rasm"; img.loading = "lazy";
+      img.onerror = () => { a.replaceWith(Object.assign(document.createElement("div"), { className: "img-fail", textContent: "⚠ Rasm yuklanmadi" })); };
+      a.appendChild(img);
+      box.appendChild(a);
+    });
+    el.appendChild(box);
+  }
   if (provider) el.querySelector(".who").textContent = `JARVIS · ${provider}`;
   if (actions.length) {
     const box = document.createElement("div");
@@ -112,7 +127,21 @@ function renderExtras(el, actions = [], links = [], provider = "") {
   }
 }
 
-function addMessage(role, text, actions = [], links = [], provider = "", animate = true) {
+function addCopyButton(el, getText) {
+  const tools = document.createElement("div");
+  tools.className = "msg-tools";
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "copy-btn"; btn.textContent = "⧉ Nusxalash";
+  btn.onclick = async () => {
+    try { await navigator.clipboard.writeText(getText()); btn.textContent = "✓ Nusxalandi"; }
+    catch { btn.textContent = "✗ Bo'lmadi"; }
+    setTimeout(() => { btn.textContent = "⧉ Nusxalash"; }, 1500);
+  };
+  tools.appendChild(btn);
+  el.appendChild(tools);
+}
+
+function addMessage(role, text, actions = [], links = [], provider = "", animate = true, files = []) {
   reactorWrap.classList.add("compact");
   suggestions.style.display = "none";
   const el = document.createElement("div");
@@ -120,7 +149,22 @@ function addMessage(role, text, actions = [], links = [], provider = "", animate
   if (!animate) el.style.animation = "none";
   const body = role === "user" ? formatText(text) : renderMarkdown(text);
   el.innerHTML = `<div class="who">${role === "user" ? "SIZ" : "JARVIS"}</div><div class="bubble${role === "user" ? "" : " md"}">${body}</div>`;
-  if (role !== "user") renderExtras(el, actions, links, provider);
+  if (role !== "user") {
+    renderExtras(el, actions, links, provider);
+    if (!role.includes("error") && text) addCopyButton(el, () => text);
+  } else if (files.length) {
+    const box = document.createElement("div");
+    box.className = "sent-files";
+    files.forEach((f) => {
+      if (f.preview) {
+        const img = document.createElement("img"); img.src = f.preview; img.alt = f.name; box.appendChild(img);
+      } else {
+        box.appendChild(Object.assign(document.createElement("span"), { className: "file-chip", textContent: "📎 " + f.name }));
+      }
+    });
+    el.insertBefore(box, el.querySelector(".bubble"));
+    if (!text) el.querySelector(".bubble").remove();
+  }
   chat.appendChild(el);
   el.scrollIntoView({ behavior: animate ? "smooth" : "auto", block: "end" });
   return el;
@@ -157,10 +201,12 @@ async function* readEvents(res) {
 
 async function send(text) {
   text = text.trim();
-  if (!text || busy) return;
+  if ((!text && !pendingFiles.length) || busy) return;
+  const files = pendingFiles.splice(0);
+  renderPendingFiles();
   busy = true; sendBtn.disabled = true;
   stopAudio();
-  addMessage("user", text);
+  addMessage("user", text, [], [], "", true, files);
   input.value = "";
   setState("thinking");
   let typing = addTyping();
@@ -173,7 +219,10 @@ async function send(text) {
     const res = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, message: text }),
+      body: JSON.stringify({
+        session_id: sessionId, message: text,
+        attachments: files.map((f) => ({ name: f.name, mime: f.mime, data_b64: f.b64 })),
+      }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -190,7 +239,8 @@ async function send(text) {
           finished = true;
           if (typing) { typing.remove(); typing = null; }
           if (!botEl) botEl = addMessage("bot", answer);
-          renderExtras(botEl, ev.actions || [], ev.links || [], ev.provider || "");
+          renderExtras(botEl, ev.actions || [], ev.links || [], ev.provider || "", ev.images || []);
+          if (answer) addCopyButton(botEl, () => answer);
         } else if (ev.type === "error") {
           showError(ev.message || "Xato");
         }
@@ -346,3 +396,70 @@ fetch("/api/config").then((r) => r.json()).then((cfg) => {
 loadHistory();
 
 input.focus();
+
+
+// ---------- Fayllar: 📎 tugmasi, rasmni joylash (Ctrl+V), sudrab tashlash ----------
+const pendingFiles = [];
+const fileInput = $("file-input"), filesBox = $("files");
+const MAX_FILES = 3, MAX_MB = 8;
+const ALLOWED = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain", "text/markdown", "text/csv", "application/json"];
+
+function guessMime(file) {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop().toLowerCase();
+  return { md: "text/markdown", txt: "text/plain", csv: "text/csv", json: "application/json",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" }[ext] || "";
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",", 2)[1] || "");
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+async function addFiles(list) {
+  for (const file of list) {
+    const mime = guessMime(file);
+    if (pendingFiles.length >= MAX_FILES) { alert(`Bir xabarga ko'pi bilan ${MAX_FILES} ta fayl.`); break; }
+    if (!ALLOWED.includes(mime)) { alert(`"${file.name}" turi qo'llab-quvvatlanmaydi. Rasm, PDF, Word (.docx) yoki matn fayl yuklang.`); continue; }
+    if (file.size > MAX_MB * 1024 * 1024) { alert(`"${file.name}" juda katta (ko'pi bilan ${MAX_MB} MB).`); continue; }
+    const b64 = await readAsBase64(file);
+    const preview = mime.startsWith("image/") ? `data:${mime};base64,${b64}` : "";
+    pendingFiles.push({ name: file.name || "rasm.png", mime, b64, preview });
+  }
+  renderPendingFiles();
+  input.focus();
+}
+
+function renderPendingFiles() {
+  filesBox.innerHTML = "";
+  filesBox.hidden = pendingFiles.length === 0;
+  pendingFiles.forEach((f, i) => {
+    const chip = document.createElement("span");
+    chip.className = "file-chip";
+    if (f.preview) chip.appendChild(Object.assign(document.createElement("img"), { src: f.preview, alt: "" }));
+    chip.appendChild(document.createTextNode((f.preview ? "" : "📎 ") + f.name));
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "chip-x", textContent: "×", title: "Olib tashlash" });
+    x.onclick = () => { pendingFiles.splice(i, 1); renderPendingFiles(); };
+    chip.appendChild(x);
+    filesBox.appendChild(chip);
+  });
+}
+
+$("attach").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => { addFiles([...fileInput.files]); fileInput.value = ""; });
+input.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dragging"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+document.addEventListener("drop", (e) => {
+  e.preventDefault(); document.body.classList.remove("dragging");
+  if (e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]);
+});

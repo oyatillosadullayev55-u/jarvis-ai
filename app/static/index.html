@@ -48,8 +48,12 @@
   </div>
 </main>
 
-<footer>
+<footer class="footer-col">
+  <div id="files" class="file-chips" hidden></div>
   <form id="form" class="input-bar" autocomplete="off">
+    <button type="button" id="attach" class="icon-btn" title="Rasm, PDF, Word yoki matn fayl qo'shish">📎</button>
+    <input type="file" id="file-input" hidden multiple
+           accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.docx,.txt,.md,.csv,.json">
     <button type="button" id="mic" class="icon-btn" title="Gapirish (mikrofon)">🎙</button>
     <textarea id="input" rows="1" placeholder="Istalgan mavzu yoki matnni yozing... (Shift+Enter — yangi qator)" maxlength="8000"></textarea>
     <button type="submit" id="send" class="icon-btn send" title="Yuborish">➤</button>

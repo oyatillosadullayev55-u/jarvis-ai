@@ -13,7 +13,7 @@ import subprocess
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 from zoneinfo import ZoneInfo
 
 import psutil
@@ -214,6 +214,120 @@ def calculate(ctx: ToolContext, expression: str) -> str:
     return f"{expression} = {shown}"
 
 
+# --------------------------------------------------------------------------- veb sahifani o'qish (xavfsiz)
+MAX_PAGE_BYTES = 2 * 1024 * 1024
+MAX_PAGE_CHARS = 15_000
+USER_AGENT = "Mozilla/5.0 (compatible; JarvisAI/2.0; +https://github.com/oyatillosadullayev55-u/jarvis-ai)"
+
+
+def _check_public_url(url: str) -> None:
+    """Server o'z ichki tarmog'iga (localhost, 10.x, 169.254.x ...) so'rov yubormasin — SSRF himoyasi."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ToolFailure("Faqat http:// yoki https:// bilan boshlanadigan havolani o'qiy olaman.")
+    if parts.username or parts.password:
+        raise ToolFailure("Login-parolli havolani o'qimayman.")
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
+    except socket.gaierror:
+        raise ToolFailure(f"'{parts.hostname}' sayti topilmadi.") from None
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global or ip.is_multicast:
+            raise ToolFailure("Bu manzil ichki tarmoqqa tegishli — uni o'qimayman.")
+
+
+def read_webpage(ctx: ToolContext, url: str) -> str:
+    from bs4 import BeautifulSoup
+
+    url = _normalize_url(url)
+    for _ in range(4):  # yo'naltirishlarni (redirect) o'zimiz kuzatamiz: har birini qayta tekshiramiz
+        _check_public_url(url)
+        resp = requests.get(url, timeout=HTTP_TIMEOUT, allow_redirects=False, stream=True,
+                            headers={"User-Agent": USER_AGENT, "Accept-Language": "uz,ru;q=0.8,en;q=0.7"})
+        if resp.is_redirect or resp.is_permanent_redirect:
+            from urllib.parse import urljoin
+
+            url = urljoin(url, resp.headers.get("Location", ""))
+            resp.close()
+            continue
+        break
+    else:
+        raise ToolFailure("Sahifa juda ko'p marta boshqa manzilga yo'naltirdi.")
+    if resp.status_code >= 400:
+        raise ToolFailure(f"Sahifa ochilmadi (HTTP {resp.status_code}).")
+    ctype = resp.headers.get("Content-Type", "")
+    if not any(t in ctype for t in ("text/html", "text/plain", "application/xhtml")):
+        raise ToolFailure(f"Bu havola veb sahifa emas ({ctype.split(';')[0] or 'noma`lum tur'}).")
+    raw = b""
+    for chunk in resp.iter_content(64 * 1024):
+        raw += chunk
+        if len(raw) > MAX_PAGE_BYTES:
+            break
+    resp.close()
+    if "text/plain" in ctype:
+        return _clip_text(raw.decode(resp.encoding or "utf-8", errors="replace"), url)
+    soup = BeautifulSoup(raw, "html.parser")
+    for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "svg", "iframe"]):
+        tag.decompose()
+    title = soup.title.get_text(strip=True) if soup.title else ""
+    main = soup.find("article") or soup.find("main") or soup.body or soup
+    lines = [ln.strip() for ln in main.get_text("\n").splitlines()]
+    text = "\n".join(ln for ln in lines if len(ln) > 1)
+    if len(text) < 80:
+        raise ToolFailure("Sahifadan matn topilmadi (u JavaScript bilan yuklanadigan bo'lishi mumkin).")
+    return _clip_text(f"Sarlavha: {title}\n\n{text}", url)
+
+
+def _clip_text(text: str, url: str) -> str:
+    if len(text) > MAX_PAGE_CHARS:
+        text = text[:MAX_PAGE_CHARS] + "\n…(sahifa uzun, qolgan qismi qisqartirildi)"
+    return f"Manba: {url}\n{text}"
+
+
+# --------------------------------------------------------------------------- Vikipediya
+def wikipedia(ctx: ToolContext, query: str, lang: str) -> str:
+    """Avval so'ralgan tilda, topilmasa inglizcha Vikipediyadan qisqa ma'lumot."""
+    langs = list(dict.fromkeys([(lang or "uz").strip().lower()[:3], "en"]))
+    headers = {"User-Agent": USER_AGENT}
+    for lg in langs:
+        found = requests.get(
+            f"https://{lg}.wikipedia.org/w/api.php",
+            params={"action": "opensearch", "search": query, "limit": 1, "format": "json"},
+            headers=headers, timeout=HTTP_TIMEOUT,
+        ).json()
+        if len(found) < 2 or not found[1]:
+            continue
+        title = found[1][0]
+        summary = requests.get(
+            f"https://{lg}.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title.replace(' ', '_'))}",
+            headers=headers, timeout=HTTP_TIMEOUT,
+        ).json()
+        extract = summary.get("extract", "").strip()
+        if extract:
+            page = summary.get("content_urls", {}).get("desktop", {}).get("page", "")
+            return f"{summary.get('title', title)} (Vikipediya, {lg}):\n{extract}\nManba: {page}"
+    raise ToolFailure(f"Vikipediyada '{query}' bo'yicha maqola topilmadi.")
+
+
+# --------------------------------------------------------------------------- rasm chizish (Pollinations, bepul)
+def generate_image(ctx: ToolContext, prompt: str) -> str:
+    import random
+
+    prompt = " ".join(prompt.split())[:400]
+    if not prompt:
+        raise ToolFailure("Nimani chizish kerakligini ayting.")
+    seed = random.randint(1, 10**9)
+    url = (f"https://image.pollinations.ai/prompt/{quote(prompt, safe='')}"
+           f"?width=1024&height=1024&nologo=true&safe=true&seed={seed}")
+    ctx.images.append({"url": url, "alt": prompt})
+    return "Rasm tayyorlanmoqda va foydalanuvchiga ko'rsatildi (yuklanishi 10-20 soniya oladi). Rasmni ta'riflama, qisqa izoh yetarli."
+
+
 # --------------------------------------------------------------------------- ro'yxat
 @dataclass(frozen=True)
 class Tool:
@@ -249,6 +363,14 @@ TOOLS: list[Tool] = [
     Tool("save_note", "Foydalanuvchi aytgan eslatmani doimiy xotiraga saqlaydi.",
          _params(text="Eslatma matni"), save_note, label="📝 eslatma"),
     Tool("read_notes", "Saqlangan eslatmalarni o'qiydi.", _params(), read_notes, label="📖 eslatmalar"),
+    Tool("read_webpage", "Havola (URL) bo'yicha veb sahifani ochib, matnini o'qiydi — maqola, yangilik va h.k.",
+         _params(url="To'liq havola, masalan https://kun.uz/news/..."), read_webpage, label="📄 sahifa"),
+    Tool("wikipedia", "Vikipediyadan shaxs, joy, voqea yoki tushuncha haqida aniq ma'lumot oladi.",
+         _params(query="Qidiruv so'zi, masalan 'Amir Temur'", lang="Til kodi: uz, ru yoki en"), wikipedia,
+         label="📚 Vikipediya"),
+    Tool("generate_image", "Tavsif bo'yicha rasm chizadi (sun'iy intellekt rasm generatori).",
+         _params(prompt="Rasm tavsifi INGLIZCHA va batafsil: nima, uslub, ranglar, yorug'lik"), generate_image,
+         label="🎨 rasm"),
     Tool("open_app", f"Kompyuterdagi dasturni ochadi. Mavjud: {', '.join(APPS_WINDOWS)}.",
          _params(app="Dastur nomi ro'yxatdan"), open_app, public_ok=False, label="🖥 dastur"),
     Tool("system_status", "Kompyuter holati: CPU, RAM, disk, batareya.", _params(), system_status,

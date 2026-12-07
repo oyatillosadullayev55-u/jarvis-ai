@@ -137,3 +137,88 @@ def test_system_prompt_asks_for_full_answers():
     p = system_prompt(public=False)
     assert "batafsil" in p and "o'ylab topma" in p
     assert "1-3 gap" not in p  # eski "qisqa javob" cheklovi olib tashlangan
+
+
+# ---------------------------------------------------------------- yangi toollar
+class FakeResp:
+    def __init__(self, status=200, headers=None, body=b"", data=None):
+        self.status_code = status
+        self.headers = headers or {}
+        self._body = body
+        self._data = data
+        self.encoding = "utf-8"
+        self.is_redirect = status in (301, 302, 303, 307, 308)
+        self.is_permanent_redirect = status in (301, 308)
+
+    def iter_content(self, n):
+        yield self._body
+
+    def json(self):
+        return self._data
+
+    def close(self):
+        pass
+
+
+def _public_dns(monkeypatch, mapping):
+    import socket
+
+    def fake_getaddrinfo(host, port):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (mapping.get(host, "93.184.216.34"), port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+
+def test_read_webpage_extracts_main_text(ctx, monkeypatch):
+    _public_dns(monkeypatch, {})
+    html = b"<html><head><title>Yangilik</title><script>evil()</script></head><body><nav>menyu</nav>" \
+           b"<article><p>Bugun Toshkentda muhim voqea bo'ldi va bu haqida batafsil ma'lumot berildi.</p>" \
+           b"<p>Ikkinchi xatboshi ham bor, unda qo'shimcha tafsilotlar yozilgan.</p></article></body></html>"
+    monkeypatch.setattr(requests, "get", lambda *a, **k: FakeResp(200, {"Content-Type": "text/html"}, html))
+    out, is_error = execute_tool(ctx, "read_webpage", {"url": "https://kun.uz/news/1"})
+    assert not is_error
+    assert "Sarlavha: Yangilik" in out and "muhim voqea" in out
+    assert "evil" not in out and "menyu" not in out
+
+
+def test_read_webpage_blocks_redirect_to_internal_network(ctx, monkeypatch):
+    _public_dns(monkeypatch, {"evil.example": "93.184.216.34", "internal.example": "10.0.0.5"})
+    calls = []
+
+    def fake_get(url, **k):
+        calls.append(url)
+        return FakeResp(302, {"Location": "http://internal.example/admin"})
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    out, is_error = execute_tool(ctx, "read_webpage", {"url": "https://evil.example/"})
+    assert is_error and "ichki tarmoq" in out
+    assert calls == ["https://evil.example/"]  # ichki manzilga so'rov umuman yuborilmadi
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1/", "http://localhost:8000/", "http://169.254.169.254/latest/"])
+def test_read_webpage_blocks_private_addresses(ctx, url, monkeypatch):
+    monkeypatch.setattr(requests, "get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("so'rov ketmasligi kerak")))
+    out, is_error = execute_tool(ctx, "read_webpage", {"url": url})
+    assert is_error and "ichki tarmoq" in out
+
+
+def test_wikipedia_falls_back_to_english(ctx, monkeypatch):
+    def fake_get(url, params=None, **k):
+        if "uz.wikipedia" in url:
+            return FakeResp(data=["x", [], [], []])
+        if "opensearch" in str(params):
+            return FakeResp(data=["x", ["Quantum computing"], [""], [""]])
+        return FakeResp(data={"title": "Quantum computing", "extract": "A quantum computer is...",
+                              "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Quantum_computing"}}})
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    out = tools.wikipedia(ctx, "kvant kompyuter", "uz")
+    assert "(Vikipediya, en)" in out and "A quantum computer" in out
+
+
+def test_generate_image_returns_picture(ctx):
+    out, is_error = execute_tool(ctx, "generate_image", {"prompt": "a robot  reading,  watercolor"})
+    assert not is_error and len(ctx.images) == 1
+    url = ctx.images[0]["url"]
+    assert url.startswith("https://image.pollinations.ai/prompt/a%20robot%20reading%2C%20watercolor?")
+    assert "safe=true" in url

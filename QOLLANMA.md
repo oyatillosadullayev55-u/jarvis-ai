@@ -49,6 +49,16 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 Uzun matn yoki maqolani tashlasangiz (8000 belgigacha), uni tahlil qilib, qisqa mazmuni va asosiy fikrlarini beradi.
 Ovoz yoqilgan bo'lsa, uzun javobning faqat qisqa mazmunini o'qiydi — to'liq matn ekranda qoladi.
 
+**Fayl va havolalar bilan ishlash:**
+- 📎 **Rasm** yuklang (yoki Ctrl+V bilan joylang, sahifaga sudrab tashlang) — Jarvis unda nima borligini aytadi:
+  hujjat, taom, xato ekrani, uy vazifasi... (Gemini yoki Claude kerak; Groq rasm ko'rmaydi).
+- 📄 **PDF, Word (.docx), matn** fayllarni o'qiydi: qisqa mazmun, asosiy fikrlar, savollaringizga hujjat asosida javob.
+  Bir xabarga 3 tagacha fayl, har biri 8 MB gacha.
+- 🔗 **Havola** tashlasangiz, sahifani ochib o'qiydi va tahlil qiladi (ichki tarmoq manzillari xavfsizlik uchun bloklangan).
+- 📚 **Vikipediya** — shaxs, joy va voqealar haqida aniq faktlar.
+- 🎨 **Rasm chizish** — "kosmosdagi mushuk rasmini chiz" (bepul Pollinations xizmati; tavsif o'sha xizmatga yuboriladi).
+- ⧉ Har bir javob tagida **Nusxalash** tugmasi.
+
 **Senior imkoniyatlar:**
 - ⚡ **Jonli javob** — javob so'zma-so'z chiqadi (ChatGPT kabi), kutib o'tirmaysiz.
 - 🧠 **Doimiy xotira** — sahifani yangilasangiz ham suhbat joyida; eslatmalar saqlanadi.
@@ -230,8 +240,7 @@ Barchasi `.env` faylida (kompyuterda) yoki Render'ning **Environment** bo'limida
 | `ANTHROPIC_API_KEY` | Claude kaliti (pullik) | — |
 | `JARVIS_PROVIDERS` | AI'lar tartibi, masalan `gemini,groq,claude` | kaliti borlari, bepullari oldin |
 | `GROQ_MODEL` | Groq modeli | `openai/gpt-oss-120b` |
-| `GEMINI_MODEL` | Gemini modeli | `gemini-flash-latest` |
-| `GEMINI_FALLBACK_MODEL` | Limit tugaganda o'tiladigan model | `gemini-flash-lite-latest` |
+| `GEMINI_MODELS` | Gemini modellari zanjiri (vergul bilan): biri topilmasa yoki limiti tugasa keyingisi | `gemini-3.8-flash,gemini-3-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
 | `JARVIS_PUBLIC` | `1` — internetdagi rejim (xavfli amallar o'chadi) | o'chiq |
 | `JARVIS_PASSWORD` | Saytga kirish paroli (`JARVIS_PUBLIC=1` da majburiy, `JARVIS_OPEN=1` bo'lmasa) | — |
 | `JARVIS_OPEN` | `1` — ochiq demo: parolsiz kirish, faqat kunlik/daqiqalik limitlar himoya qiladi | o'chiq |

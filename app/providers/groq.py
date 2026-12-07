@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 import groq
 
-from app.common import JarvisError, ToolContext, system_prompt
+from app.common import Attachment, JarvisError, ToolContext, system_prompt
 from app.tools import execute_tool, openai_tools
 
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -19,6 +19,7 @@ MAX_HISTORY = 40  # bepul tarifda token limiti kichik: eski xabarlarni qisqartir
 
 class GroqProvider:
     label = "Groq"
+    supports_images = False  # gpt-oss faqat matnni tushunadi: PDF/Word matni beriladi, rasm — yo'q
 
     def __init__(self, ctx: ToolContext) -> None:
         self.ctx = ctx
@@ -61,7 +62,7 @@ class GroqProvider:
                 raise JarvisError(503, "Groq serveriga ulanib bo'lmadi.") from e
         raise JarvisError(502, "Groq javob bermadi.")
 
-    def stream(self, user_text: str) -> Iterator[str]:
+    def stream(self, user_text: str, attachments: list[Attachment] | None = None) -> Iterator[str]:
         if self._client is None:
             key = os.getenv("GROQ_API_KEY")
             if not key:
@@ -71,7 +72,9 @@ class GroqProvider:
         recent = self.messages[-MAX_HISTORY:]
         while recent and recent[0]["role"] != "user":  # kesilgan joy tool xabaridan boshlanmasin
             recent = recent[1:]
-        new_msgs: list = [{"role": "user", "content": user_text}]
+        files = "\n\n".join(a.as_text_block() for a in attachments or [])
+        content = f"{files}\n\n{user_text or 'Shu faylni koʻrib chiq.'}" if files else user_text
+        new_msgs: list = [{"role": "user", "content": content}]
 
         try:
             for _ in range(MAX_TOOL_ROUNDS):

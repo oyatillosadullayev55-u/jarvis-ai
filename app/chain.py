@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Iterator
 
-from app.common import JarvisError, ToolContext
+from app.common import Attachment, JarvisError, ToolContext, attachment_note
 from app.memory import Store
 from app.providers import make_provider
 
@@ -23,6 +23,7 @@ KEYS = {
     "claude": ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
 }
 DEFAULT_ORDER = ["gemini", "groq", "claude"]  # avval bepullar
+IMAGE_CAPABLE = {"gemini", "claude"}  # rasmni "ko'ra" oladigan AI'lar
 
 # Limiti tugagan / kaliti noto'g'ri AI shu muddat chetlab o'tiladi (barcha suhbatlar uchun umumiy)
 COOLDOWN_SECONDS = {429: 10 * 60, 401: 30 * 60}
@@ -73,6 +74,10 @@ class Assistant:
     def last_links(self) -> list[dict]:
         return self.ctx.links
 
+    @property
+    def last_images(self) -> list[dict]:
+        return self.ctx.images
+
     def _provider(self, name: str):
         if name not in self._providers:
             self._providers[name] = make_provider(name, self.ctx)
@@ -84,17 +89,24 @@ class Assistant:
             self._synced[name] = len(self._transcript)
         return p
 
-    def stream(self, user_text: str) -> Iterator[str]:
+    def stream(self, user_text: str, attachments: list[Attachment] | None = None) -> Iterator[str]:
         """Javobni bo'laklab beradi. Tugagach: last_provider / last_actions / last_links tayyor."""
         last_error: JarvisError | None = None
         now = time.time()
-        candidates = [p for p in self.order if _cooldown.get(p, 0) <= now] or self.order
+        order = self.order
+        if any(a.kind == "image" for a in attachments or []):
+            order = [p for p in order if p in IMAGE_CAPABLE]
+            if not order:
+                raise JarvisError(422, "Rasmni tushunish uchun Gemini yoki Claude kaliti kerak (Groq rasm ko'rmaydi).")
+        candidates = [p for p in order if _cooldown.get(p, 0) <= now] or order
 
         for name in candidates:
             self.ctx.reset_turn()
             parts: list[str] = []
             try:
-                for chunk in self._provider(name).stream(user_text):
+                provider = self._provider(name)
+                chunks = provider.stream(user_text, attachments) if attachments else provider.stream(user_text)
+                for chunk in chunks:
                     parts.append(chunk)
                     yield chunk
             except Exception as e:  # noqa: BLE001
@@ -112,6 +124,8 @@ class Assistant:
                 answer = "Bajarildi, ser."
                 yield answer
             self.last_provider = LABELS[name]
+            # Fayllarning o'zi emas, faqat belgisi saqlanadi (boshqa AI'ga o'tganda matn sifatida boradi)
+            user_text = (user_text + attachment_note(attachments or [])).strip()
             self._transcript.append((user_text, answer))
             self._synced[name] = len(self._transcript)
             if self.store is not None:
@@ -125,5 +139,5 @@ class Assistant:
             raise JarvisError(429, "Ser, barcha bepul AI'larning limiti tugadi. Birozdan keyin urinib ko'ring.")
         raise last_error or JarvisError(503, "Hech qanday AI mavjud emas.")
 
-    def ask(self, user_text: str) -> str:
-        return "".join(self.stream(user_text)).strip()
+    def ask(self, user_text: str, attachments: list[Attachment] | None = None) -> str:
+        return "".join(self.stream(user_text, attachments)).strip()

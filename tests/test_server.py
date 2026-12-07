@@ -51,7 +51,7 @@ def test_stream_chat(store, fake_providers):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
     events = sse_events(r)
     assert [e["text"] for e in events if e["type"] == "delta"] == ["Salom", " ser"]
-    assert events[-1] == {"type": "done", "provider": "Gemini", "actions": [], "links": []}
+    assert events[-1] == {"type": "done", "provider": "Gemini", "actions": [], "links": [], "images": []}
     # Tarix xotiraga yozildi
     h = c.get("/api/history", auth=AUTH, params={"session_id": SID}).json()["messages"]
     assert h == [{"user_text": "salom", "answer": "Salom ser", "provider": "Gemini"}]
@@ -118,3 +118,20 @@ def test_long_pasted_text_is_accepted(store, fake_providers):
     assert c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": long_text}).status_code == 200
     too_long = "x" * 8001
     assert c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": too_long}).status_code == 422
+
+
+def test_chat_with_attachment_and_validation(store, fake_providers):
+    import base64
+
+    created = fake_providers(gemini={"reply": "rasmda mushuk"})
+    c = make_client(store)
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20).decode()
+    r = c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": "",
+                                             "attachments": [{"name": "m.png", "mime": "image/png", "data_b64": png}]})
+    assert r.status_code == 200 and r.json()["answer"] == "rasmda mushuk"
+    assert created["gemini"].attachments[0].name == "m.png"
+    # Bo'sh xabar va fayl yo'q — rad etiladi; yaroqsiz fayl — darhol 415
+    assert c.post("/api/chat", auth=AUTH, json={"session_id": SID, "message": " "}).status_code == 422
+    bad = {"name": "x.exe", "mime": "application/x-msdownload", "data_b64": "TVo="}
+    r = c.post("/api/chat/stream", auth=AUTH, json={"session_id": SID, "message": "bu?", "attachments": [bad]})
+    assert r.status_code == 415

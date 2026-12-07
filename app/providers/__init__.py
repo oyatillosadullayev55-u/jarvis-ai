@@ -10,17 +10,18 @@ Xatolar faqat `JarvisError` ko'rinishida chiqadi (status: 401 kalit, 429 limit, 
 from collections.abc import Iterator
 from typing import Protocol
 
-from app.common import ToolContext
+from app.common import Attachment, ToolContext
 
 
 class Provider(Protocol):
     label: str
+    supports_images: bool  # rasmni "ko'ra" oladimi
 
     def __init__(self, ctx: ToolContext) -> None: ...
 
     def seed(self, pairs: list[tuple[str, str]]) -> None: ...
 
-    def stream(self, user_text: str) -> Iterator[str]: ...
+    def stream(self, user_text: str, attachments: list[Attachment] | None = None) -> Iterator[str]: ...
 
 
 def make_provider(name: str, ctx: ToolContext) -> Provider:

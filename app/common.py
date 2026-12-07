@@ -24,7 +24,12 @@ gapidan keyin sarlavhalar (##), ro'yxatlar va **qalin** muhim so'zlardan foydala
 Bilmagan narsangni o'ylab topma. Ishonching komil bo'lmasa, shuni ochiq ayt. Ma'lumoting eskirgan bo'lishi
 mumkin bo'lgan narsalar (yangiliklar, narxlar, natijalar, hozirgi rahbarlar) uchun internet qidiruvidan
 foydalan. Ob-havo, valyuta kursi, hisob-kitob va vaqt uchun hech qachon taxmin qilma — mos toolni chaqir.
-Qila olmaydigan amalingni ochiq ayt."""
+Qila olmaydigan amalingni ochiq ayt.
+
+Foydalanuvchi rasm yoki fayl yuklasa, uni diqqat bilan ko'rib chiq va savoliga aynan shu fayl asosida javob ber
+(savol bo'lmasa — nima ekanini va asosiy mazmunini ayt). Havola (URL) tashlasa, read_webpage bilan o'qib tahlil qil.
+Aniq ensiklopedik faktlar kerak bo'lsa (shaxs, joy, voqea, sana), wikipedia toolidan foydalan.
+"Rasm chiz", "surat yarat" desa, generate_image ni chaqir (prompt inglizcha, batafsil)."""
 
 PUBLIC_NOTE = """
 Sen hozir internetdagi veb saytda ishlayapsan: foydalanuvchining kompyuterini boshqara olmaysan
@@ -54,7 +59,37 @@ class ToolContext:
     store: Optional["Store"] = None
     actions: list[str] = field(default_factory=list)
     links: list[dict] = field(default_factory=list)
+    images: list[dict] = field(default_factory=list)  # Jarvis chizgan rasmlar: {"url", "alt"}
 
     def reset_turn(self) -> None:
         self.actions = []
         self.links = []
+        self.images = []
+
+
+@dataclass
+class Attachment:
+    """Foydalanuvchi yuklagan fayl. `text` — PDF/Word/matndan ajratilgan matn (rasmda bo'sh)."""
+
+    name: str
+    mime: str
+    data: bytes
+    text: str = ""
+
+    @property
+    def kind(self) -> str:
+        if self.mime.startswith("image/"):
+            return "image"
+        if self.mime == "application/pdf":
+            return "pdf"
+        return "text"
+
+    def as_text_block(self) -> str:
+        """Faylni o'qiy olmaydigan AI uchun: fayl nomi va ichidagi matn."""
+        body = self.text.strip() or "(fayldan matn ajratib bo'lmadi — u skanerlangan rasm bo'lishi mumkin)"
+        return f"[Yuklangan fayl: {self.name}]\n{body}"
+
+
+def attachment_note(attachments: list["Attachment"]) -> str:
+    """Suhbat tarixida fayllar o'rniga saqlanadigan qisqa belgi."""
+    return "".join(f"\n[📎 {a.name}]" for a in attachments)

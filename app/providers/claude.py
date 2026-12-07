@@ -1,10 +1,11 @@
 """Claude (Anthropic) — pullik, eng kuchli variant. Kalit: ANTHROPIC_API_KEY."""
+import base64
 import os
 from collections.abc import Iterator
 
 import anthropic
 
-from app.common import JarvisError, ToolContext, system_prompt
+from app.common import Attachment, JarvisError, ToolContext, system_prompt
 from app.tools import anthropic_tools, execute_tool
 
 MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
@@ -26,6 +27,7 @@ def _to_error(e: Exception) -> JarvisError:
 
 class ClaudeProvider:
     label = "Claude"
+    supports_images = True
 
     def __init__(self, ctx: ToolContext) -> None:
         self.ctx = ctx
@@ -43,10 +45,10 @@ class ClaudeProvider:
             self._client = anthropic.Anthropic()
         return self._client
 
-    def stream(self, user_text: str) -> Iterator[str]:
+    def stream(self, user_text: str, attachments: list[Attachment] | None = None) -> Iterator[str]:
         client = self._client_or_error()
         history_len = len(self.messages)
-        self.messages.append({"role": "user", "content": user_text})
+        self.messages.append({"role": "user", "content": _user_content(user_text, attachments or [])})
         tools = anthropic_tools(self.ctx.public, eager=True) + [WEB_SEARCH]
         try:
             json_retries = 0
@@ -104,3 +106,21 @@ class ClaudeProvider:
         except Exception as e:
             del self.messages[history_len:]
             raise _to_error(e) from e
+
+
+def _user_content(user_text: str, attachments: list[Attachment]):
+    """Matn + fayllar: rasm va PDF'ni Claude o'zi ko'radi, qolganlari matn bo'lib boradi."""
+    if not attachments:
+        return user_text
+    blocks: list[dict] = []
+    for a in attachments:
+        b64 = base64.standard_b64encode(a.data).decode()
+        if a.kind == "image":
+            blocks.append({"type": "image", "source": {"type": "base64", "media_type": a.mime, "data": b64}})
+        elif a.kind == "pdf":
+            blocks.append({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": b64},
+                           "title": a.name})
+        else:
+            blocks.append({"type": "text", "text": a.as_text_block()})
+    blocks.append({"type": "text", "text": user_text or "Shu faylni ko'rib chiq."})
+    return blocks

@@ -11,3 +11,6 @@ uvicorn
 sqlalchemy>=2.0
 psycopg[binary]>=3.1
 tzdata
+pypdf
+python-docx
+beautifulsoup4

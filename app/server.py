@@ -15,11 +15,12 @@ import edge_tts
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.chain import Assistant, provider_names
-from app.common import JarvisError
+from app.common import Attachment, JarvisError
 from app.config import Settings, settings
+from app.files import parse_attachments
 from app.memory import Store, get_store
 from app.tools import ACTION_LABELS
 
@@ -29,9 +30,22 @@ log = logging.getLogger("jarvis.server")
 SessionId = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
+class AttachmentIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    mime: str = Field(min_length=1, max_length=120)
+    data_b64: str = Field(min_length=4, max_length=17_000_000)  # ~12 MB fayl base64 ko'rinishida
+
+
 class ChatIn(BaseModel):
     session_id: str = SessionId
-    message: str = Field(min_length=1, max_length=8000)  # uzun matn ham tashlash mumkin
+    message: str = Field(default="", max_length=8000)  # uzun matn ham tashlash mumkin
+    attachments: list[AttachmentIn] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "ChatIn":
+        if not self.message.strip() and not self.attachments:
+            raise ValueError("Xabar yoki fayl bo'lishi kerak.")
+        return self
 
 
 class ResetIn(BaseModel):
@@ -100,6 +114,14 @@ def _client_ip(request: Request) -> str:
     return fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else "?")
 
 
+def _files(body: "ChatIn") -> list[Attachment]:
+    """Fayllarni javob boshlanishidan oldin tekshiramiz — xato bo'lsa darhol 4xx qaytadi."""
+    try:
+        return parse_attachments([a.model_dump() for a in body.attachments])
+    except JarvisError as e:
+        raise HTTPException(e.status, e.message) from e
+
+
 def _sse(data: dict) -> str:
     return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -152,18 +174,20 @@ def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastA
 
     @app.post("/api/chat")
     def chat(body: ChatIn, request: Request) -> dict:
+        files = _files(body)
         limiter.check(_client_ip(request))
         assistant, lock = sessions.get(body.session_id)
         with lock:
             try:
-                answer = assistant.ask(body.message)
+                answer = assistant.ask(body.message, files)
             except JarvisError as e:
                 raise HTTPException(e.status, e.message) from e
         return {"answer": answer, "actions": assistant.last_actions, "links": assistant.last_links,
-                "provider": assistant.last_provider}
+                "images": assistant.last_images, "provider": assistant.last_provider}
 
     @app.post("/api/chat/stream")
     def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
+        files = _files(body)
         limiter.check(_client_ip(request))
         assistant, lock = sessions.get(body.session_id)
 
@@ -172,10 +196,11 @@ def create_app(cfg: Settings | None = None, store: Store | None = None) -> FastA
                 yield _sse({"type": "error", "status": 429, "message": "Oldingi javob hali tugamadi, ser."})
                 return
             try:
-                for chunk in assistant.stream(body.message):
+                for chunk in assistant.stream(body.message, files):
                     yield _sse({"type": "delta", "text": chunk})
                 yield _sse({"type": "done", "provider": assistant.last_provider,
-                            "actions": assistant.last_actions, "links": assistant.last_links})
+                            "actions": assistant.last_actions, "links": assistant.last_links,
+                            "images": assistant.last_images})
             except JarvisError as e:
                 yield _sse({"type": "error", "status": e.status, "message": e.message})
             except Exception:  # noqa: BLE001
