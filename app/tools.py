@@ -67,28 +67,128 @@ def youtube_search(ctx: ToolContext, query: str) -> str:
 
 
 # --------------------------------------------------------------------------- kompyuter (faqat lokal)
-APPS_WINDOWS = {
-    "notepad": ["notepad"],
-    "calculator": ["calc"],
-    "explorer": ["explorer"],
-    "vscode": ["cmd", "/c", "code"],
-    "chrome": ["cmd", "/c", "start", "chrome"],
-    "paint": ["mspaint"],
+# Start menyuda yo'q, lekin kerakli tizim dasturlari (shell=False, faqat shu ro'yxat)
+SYSTEM_APPS = {
     "cmd": ["cmd", "/c", "start", "cmd"],
-    "settings": ["cmd", "/c", "start", "ms-settings:"],
-    "task_manager": ["taskmgr"],
+    "powershell": ["cmd", "/c", "start", "powershell"],
+    "explorer": ["explorer"],
+    "settings": ["explorer", "ms-settings:"],
+    "task manager": ["taskmgr"],
+    "control panel": ["control"],
 }
+
+# O'zbekcha / so'zlashuv nomlari -> Start menyudagi nomi
+APP_ALIASES = {
+    "kalkulyator": "calculator", "hisoblagich": "calculator", "calc": "calculator",
+    "bloknot": "notepad", "daftar": "notepad",
+    "xrom": "chrome", "gugl xrom": "chrome", "google chrome": "chrome", "brauzer": "chrome",
+    "edj": "edge", "telegramm": "telegram", "vatsap": "whatsapp", "votsap": "whatsapp",
+    "kamera": "camera", "soat": "clock", "budilnik": "clock", "kalendar": "calendar",
+    "sozlamalar": "settings", "parametrlar": "settings", "nastroyka": "settings",
+    "fayllar": "file explorer", "provodnik": "file explorer", "papkalar": "file explorer", "explorer": "file explorer",
+    "vazifalar menejeri": "task manager", "dispetcher": "task manager",
+    "rasm": "paint", "musiqa": "media player", "video": "media player", "pochta": "outlook",
+    "vord": "word", "eksel": "excel", "pauerpoint": "powerpoint", "vs kod": "visual studio code",
+    "vscode": "visual studio code", "vs code": "visual studio code", "terminal": "terminal",
+    "buyruqlar satri": "cmd", "komandnaya stroka": "cmd",
+}
+
+_APPS_CACHE: dict = {"time": 0.0, "apps": []}
+_APPS_TTL = 600  # 10 daqiqa: yangi o'rnatilgan ilova shu vaqtda ko'rinadi
+
+
+def installed_apps(refresh: bool = False) -> list[dict]:
+    """Start menyudagi barcha ilovalar: [{"name", "id"}]. Windows'ning Get-StartApps buyrug'idan olinadi."""
+    import json
+    import time
+
+    if platform.system() != "Windows":
+        return []
+    now = time.time()
+    if not refresh and _APPS_CACHE["apps"] and now - _APPS_CACHE["time"] < _APPS_TTL:
+        return _APPS_CACHE["apps"]
+    out = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+         "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"],
+        capture_output=True, timeout=20, check=False,
+    )
+    raw = out.stdout.decode("utf-8", errors="replace").strip()
+    data = json.loads(raw) if raw else []
+    if isinstance(data, dict):
+        data = [data]
+    apps = [{"name": a["Name"], "id": a["AppID"]} for a in data if a.get("Name") and a.get("AppID")]
+    _APPS_CACHE.update(time=now, apps=apps)
+    return apps
+
+
+_NOISE = ("uninstall", "readme", "help", "documentation", "release notes", "website", "o'chirish")
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.lower().replace("ʻ", "'").replace("‘", "'").replace("’", "'").split())
+
+
+def find_apps(query: str, apps: list[dict]) -> list[dict]:
+    """Nom bo'yicha ilovalarni topadi: eng mosi birinchi. Bo'sh ro'yxat — topilmadi."""
+    import difflib
+
+    q = _norm(query)
+    q = APP_ALIASES.get(q, q)
+    if not q:
+        return []
+    scored = []
+    for a in apps:
+        name = _norm(a["name"])
+        if any(n in name for n in _NOISE) and not any(n in q for n in _NOISE):
+            continue
+        if name == q:
+            score = 100
+        elif name.startswith(q + " ") or name.startswith(q):
+            score = 80 - min(len(name) - len(q), 30) / 3  # qisqaroq nom — aniqroq moslik
+        elif f" {q}" in f" {name}":
+            score = 60 - min(len(name) - len(q), 30) / 3
+        else:
+            ratio = difflib.SequenceMatcher(None, q, name).ratio()
+            score = ratio * 50 if ratio >= 0.75 else 0
+        if score:
+            scored.append((score, a))
+    scored.sort(key=lambda x: (-x[0], len(x[1]["name"])))
+    return [a for _, a in scored]
 
 
 def open_app(ctx: ToolContext, app: str) -> str:
-    key = app.strip().lower().replace(" ", "_")
     if platform.system() != "Windows":
-        raise ToolFailure("Dastur ochish faqat Windows'da ishlaydi.")
-    cmd = APPS_WINDOWS.get(key)
-    if not cmd:
-        raise ToolFailure(f"'{app}' ruxsat etilganlar ro'yxatida yo'q. Mavjud: {', '.join(APPS_WINDOWS)}")
-    subprocess.Popen(cmd, shell=False)
-    return f"{app} ochildi."
+        raise ToolFailure("Ilova ochish faqat Windows kompyuterda ishlaydi.")
+    query = _norm(app)
+    key = APP_ALIASES.get(query, query)
+    matches = find_apps(app, installed_apps())
+    if not matches and key in SYSTEM_APPS:
+        subprocess.Popen(SYSTEM_APPS[key], shell=False)
+        return f"{app} ochildi."
+    if not matches:
+        installed_apps(refresh=True)  # balki yaqinda o'rnatilgan
+        matches = find_apps(app, _APPS_CACHE["apps"])
+    if not matches:
+        raise ToolFailure(f"'{app}' nomli ilova topilmadi. list_apps bilan o'rnatilgan ilovalarni qidirib ko'r.")
+    best = matches[0]
+    # Ilova faqat Start menyudagi ro'yxatdan ochiladi (AppID bitta argument, shell yo'q — buyruq qo'shib bo'lmaydi)
+    subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{best['id']}"], shell=False)
+    others = [m["name"] for m in matches[1:4]]
+    hint = f" (o'xshashlari: {', '.join(others)})" if others else ""
+    return f"'{best['name']}' ochildi{hint}."
+
+
+def list_apps(ctx: ToolContext, query: str) -> str:
+    if platform.system() != "Windows":
+        raise ToolFailure("Bu faqat Windows kompyuterda ishlaydi.")
+    apps = installed_apps()
+    if query.strip():
+        found = find_apps(query, apps)[:25]
+        if not found:
+            return f"'{query}' bo'yicha ilova topilmadi. Jami {len(apps)} ta ilova o'rnatilgan."
+        return "Topilgan ilovalar: " + ", ".join(a["name"] for a in found)
+    names = sorted({a["name"] for a in apps if not any(n in a["name"].lower() for n in _NOISE)}, key=str.lower)
+    return f"Jami {len(names)} ta ilova: " + ", ".join(names)
 
 
 def system_status(ctx: ToolContext) -> str:
@@ -371,8 +471,13 @@ TOOLS: list[Tool] = [
     Tool("generate_image", "Tavsif bo'yicha rasm chizadi (sun'iy intellekt rasm generatori).",
          _params(prompt="Rasm tavsifi INGLIZCHA va batafsil: nima, uslub, ranglar, yorug'lik"), generate_image,
          label="🎨 rasm"),
-    Tool("open_app", f"Kompyuterdagi dasturni ochadi. Mavjud: {', '.join(APPS_WINDOWS)}.",
-         _params(app="Dastur nomi ro'yxatdan"), open_app, public_ok=False, label="🖥 dastur"),
+    Tool("open_app", "Kompyuterga o'rnatilgan istalgan ilovani nomi bo'yicha ochadi: Telegram, Chrome, Word, "
+         "Android Studio, Kalkulyator, Sozlamalar va h.k. Nom aniq bo'lmasa ham eng mosini topadi.",
+         _params(app="Ilova nomi, foydalanuvchi aytganidek (masalan 'telegram', 'kalkulyator', 'android studio')"),
+         open_app, public_ok=False, label="🖥 ilova"),
+    Tool("list_apps", "Kompyuterga o'rnatilgan ilovalarni qidiradi yoki hammasini sanab beradi.",
+         _params(query="Qidiruv so'zi; hammasi kerak bo'lsa bo'sh qoldir"), list_apps, public_ok=False,
+         label="📋 ilovalar"),
     Tool("system_status", "Kompyuter holati: CPU, RAM, disk, batareya.", _params(), system_status,
          public_ok=False, label="📊 tizim"),
 ]

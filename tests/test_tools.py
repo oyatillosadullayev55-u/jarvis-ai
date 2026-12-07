@@ -222,3 +222,61 @@ def test_generate_image_returns_picture(ctx):
     url = ctx.images[0]["url"]
     assert url.startswith("https://image.pollinations.ai/prompt/a%20robot%20reading%2C%20watercolor?")
     assert "safe=true" in url
+
+
+# ---------------------------------------------------------------- kompyuterdagi ilovalarni ochish
+FAKE_APPS = [
+    {"name": "Calculator", "id": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"},
+    {"name": "Google Chrome", "id": "Chrome"},
+    {"name": "Telegram", "id": "TelegramDesktop"},
+    {"name": "Uninstall Telegram", "id": r"{X}\unins000.exe"},
+    {"name": "Word", "id": "Microsoft.Office.WINWORD.EXE.15"},
+    {"name": "WordPad", "id": r"{Y}\wordpad.exe"},
+    {"name": "Android Studio", "id": r"{Z}\studio64.exe"},
+]
+
+
+@pytest.fixture
+def windows_apps(monkeypatch):
+    launched = []
+    monkeypatch.setattr(tools.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(tools, "installed_apps", lambda refresh=False: FAKE_APPS)
+    monkeypatch.setattr(tools, "_APPS_CACHE", {"time": 0.0, "apps": FAKE_APPS})
+    monkeypatch.setattr(tools.subprocess, "Popen", lambda cmd, shell=False: launched.append((cmd, shell)))
+    return launched
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("kalkulyator", "Calculator"), ("xrom", "Google Chrome"), ("telegram", "Telegram"),
+    ("word", "Word"), ("android", "Android Studio"), ("TELEGRAM", "Telegram"),
+])
+def test_find_apps_by_uzbek_or_partial_name(query, expected):
+    assert tools.find_apps(query, FAKE_APPS)[0]["name"] == expected
+
+
+def test_open_app_launches_only_start_menu_entries(ctx, windows_apps):
+    out, is_error = execute_tool(ctx, "open_app", {"app": "telegram"})
+    assert not is_error and "'Telegram' ochildi" in out
+    assert windows_apps == [(["explorer.exe", r"shell:AppsFolder\TelegramDesktop"], False)]  # shell yo'q
+
+
+def test_open_app_ignores_uninstallers(ctx, windows_apps):
+    execute_tool(ctx, "open_app", {"app": "telegram"})
+    assert "unins000" not in windows_apps[0][0][1]
+
+
+def test_open_app_unknown(ctx, windows_apps):
+    out, is_error = execute_tool(ctx, "open_app", {"app": "mavjud-emas-ilova; rm -rf /"})
+    assert is_error and "topilmadi" in out and windows_apps == []
+
+
+def test_open_app_blocked_on_public_site(store, windows_apps):
+    out, is_error = execute_tool(ToolContext(public=True, store=store), "open_app", {"app": "telegram"})
+    assert is_error and windows_apps == []
+
+
+def test_list_apps(ctx, windows_apps):
+    out, _ = execute_tool(ctx, "list_apps", {"query": "word"})
+    assert "Word" in out and "WordPad" in out
+    out, _ = execute_tool(ctx, "list_apps", {"query": ""})
+    assert "Jami 6 ta ilova" in out and "Uninstall" not in out

@@ -40,7 +40,8 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 | Valyuta kursi (Markaziy bank) | "Dollar kursi qancha?" | ✅ | ✅ |
 | Aniq hisob-kitob | "1 250 000 ning 12 foizi?" | ✅ | ✅ |
 | YouTube / saytlar | "YouTube'da lo-fi musiqa qo'y" | ✅ ochadi | ✅ havola tugmasi |
-| Dastur ochish | "Kalkulyatorni och" | ✅ | ❌ |
+| Istalgan ilovani ochish | "Telegramni och", "kalkulyator", "Android Studio'ni och" | ✅ | ❌ |
+| O'rnatilgan ilovalar ro'yxati | "Qanday ilovalarim bor?", "Office ilovalarini ko'rsat" | ✅ | ❌ |
 | Kompyuter holati | "Kompyuterim holati qanday?" | ✅ | ❌ |
 | Eslatmalar (doimiy xotirada) | "Ertaga 10 da uchrashuv borligini eslab qol" | ✅ | ✅ |
 
@@ -48,6 +49,13 @@ Jarvis — o'zbek tilida gaplashadigan shaxsiy AI yordamchi. U uch xil usulda is
 *"kvant kompyuter haqida"*, *"Alisher Navoiy"*) — Jarvis bilganini sarlavha va ro'yxatlar bilan batafsil aytib beradi.
 Uzun matn yoki maqolani tashlasangiz (8000 belgigacha), uni tahlil qilib, qisqa mazmuni va asosiy fikrlarini beradi.
 Ovoz yoqilgan bo'lsa, uzun javobning faqat qisqa mazmunini o'qiydi — to'liq matn ekranda qoladi.
+
+**🖥 Kompyuterdagi ilovalarni ochish:** Jarvis Start menyudagi **istalgan** ilovani nomi bo'yicha ochadi —
+Telegram, Chrome, Word, Excel, Android Studio, VS Code, Kalkulyator, Sozlamalar... O'zbekcha nomlarni ham tushunadi
+("kalkulyator", "xrom", "eksel", "sozlamalar", "fayllar", "bloknot"). Yangi o'rnatilgan ilova 10 daqiqada ro'yxatga qo'shiladi.
+
+> ⚠️ Bu faqat Jarvis **sizning kompyuteringizda** ishlaganda mumkin: `python server.py` (sayt — http://localhost:8000)
+> yoki `python jarvis.py`. Internetdagi (Render) sayt boshqa kompyuterda ishlaydi, u sizning ilovalaringizni ocha olmaydi.
 
 **Fayl va havolalar bilan ishlash:**
 - 📎 **Rasm** yuklang (yoki Ctrl+V bilan joylang, sahifaga sudrab tashlang) — Jarvis unda nima borligini aytadi:
