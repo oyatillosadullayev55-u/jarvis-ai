@@ -79,3 +79,26 @@ def test_history_restored_after_restart(fake_providers, store):
 def test_empty_answer_gets_default(fake_providers, store):
     fake_providers(gemini={"reply": " "})
     assert Assistant(session_id="s1", store=store).ask("x") == "Bajarildi, ser."
+
+
+def test_gemini_switches_model_when_busy(monkeypatch):
+    """503 (model band) bo'lsa, boshqa AI'ga emas, keyingi Gemini modeliga o'tiladi."""
+    from google.genai import errors
+
+    from app.common import ToolContext
+    from app.providers.gemini import GeminiProvider
+
+    tried = []
+
+    class FakeModels:
+        def generate_content_stream(self, model, contents, config):
+            tried.append(model)
+            if len(tried) == 1:
+                raise errors.APIError(503, {"error": {"code": 503, "message": "overloaded", "status": "UNAVAILABLE"}})
+            return iter([])
+
+    p = GeminiProvider(ToolContext())
+    p._client = type("C", (), {"models": FakeModels()})()
+    p._search = False
+    p._open_stream([])
+    assert tried[0] != tried[1]  # ikkinchi urinish boshqa model bilan

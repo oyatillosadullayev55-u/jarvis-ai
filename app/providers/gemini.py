@@ -94,8 +94,8 @@ class GeminiProvider:
                 if e.code in (400, 429) and self._search and not key_problem:
                     self._search = False
                     continue
-                # 404: bu model nomi yo'q (eskirgan); 429: shu modelning limiti tugadi — keyingi model
-                if e.code in (404, 429) and self._next_model():
+                # 404: model nomi eskirgan; 429: limiti tugagan; 500/503: model hozir band — keyingi model
+                if e.code in (404, 429, 500, 503) and self._next_model():
                     continue
                 raise _to_error(e) from e
         raise JarvisError(502, "Gemini javob bermadi.")
