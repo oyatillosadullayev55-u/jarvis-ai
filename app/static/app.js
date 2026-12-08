@@ -254,7 +254,9 @@ async function send(text) {
     busy = false; sendBtn.disabled = false;
     input.focus();
   }
-  if (finished && voiceOn && answer) await speak(answer); else setState("idle");
+  // Ovozli suhbatda javob har doim o'qiladi, keyin mikrofon yana yoqiladi
+  if (finished && (voiceOn || convo) && answer) await speak(answer); else setState("idle");
+  if (convo) setTimeout(startListening, 300);
 }
 
 form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); autoGrow(); });
@@ -345,8 +347,30 @@ $("reset").addEventListener("click", async () => {
 });
 
 // ---------- Mikrofon (brauzerning Web Speech API) ----------
+// Mikrofon bosilganda "ovozli suhbat" boshlanadi: siz gapirasiz → Jarvis javob beradi va
+// o'qib beradi → mikrofon o'zi yana yoqiladi. Mikrofonni yana bosguncha (yoki "to'xta"
+// deguningizcha, yoki Esc) davom etadi.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recog = null, listening = false;
+const STOP_WORDS = /^(to'?xta|to‘xta|bas|yetarli|tamom|stop|xayr)\b/i;
+const MAX_SILENT = 2; // shuncha marta jim tursangiz suhbat o'zi tugaydi
+let recog = null, listening = false, convo = false, heard = false, silentTurns = 0;
+
+function startListening() {
+  if (!recog || !convo || listening || busy) return;
+  stopAudio();
+  heard = false;
+  listening = true; micBtn.classList.add("on");
+  setState("listening");
+  try { recog.start(); } catch { /* allaqachon ishlayapti */ }
+}
+function stopConvo(note) {
+  convo = false; silentTurns = 0;
+  micBtn.classList.remove("convo");
+  micBtn.title = "Ovozli suhbat (Ctrl+Space)";
+  if (listening) recog.stop();
+  if (!busy && !audio) setState("idle");
+  if (note) statusEl.textContent = note;
+}
 
 if (!SR) {
   micBtn.title = "Bu brauzer ovozni tanimaydi. Chrome yoki Edge'dan foydalaning.";
@@ -356,36 +380,54 @@ if (!SR) {
   recog.lang = "uz-UZ";
   recog.interimResults = true;
   recog.continuous = false;
+  micBtn.title = "Ovozli suhbat (Ctrl+Space)";
 
   recog.onresult = (e) => {
     let text = "";
     for (const r of e.results) text += r[0].transcript;
     input.value = text;
     if (e.results[e.results.length - 1].isFinal) {
+      heard = true; silentTurns = 0;
       recog.stop();
+      if (convo && STOP_WORDS.test(text.trim())) {
+        input.value = "";
+        stopConvo("Ovozli suhbat tugadi");
+        return;
+      }
       send(text);
     }
   };
   recog.onend = () => {
     listening = false; micBtn.classList.remove("on");
+    if (convo && !heard && !busy) {
+      // Hech narsa eshitilmadi — yana tinglaymiz, ko'p jim tursa suhbatni yopamiz
+      if (++silentTurns >= MAX_SILENT) { stopConvo("Jim turdingiz — ovozli suhbat to'xtadi"); return; }
+      setTimeout(startListening, 200);
+      return;
+    }
     if (!busy && !audio) setState("idle");
   };
   recog.onerror = (e) => {
-    if (e.error === "not-allowed") addMessage("bot error", "⚠ Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering.");
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      stopConvo();
+      addMessage("bot error", "⚠ Mikrofonga ruxsat berilmadi. Brauzer sozlamalarida ruxsat bering.");
+    }
   };
 
   micBtn.addEventListener("click", () => {
-    if (listening) { recog.stop(); return; }
-    stopAudio();
-    listening = true; micBtn.classList.add("on");
-    setState("listening");
-    try { recog.start(); } catch { /* allaqachon ishlayapti */ }
+    if (convo && audio) { stopAudio(); return; } // Jarvisning gapini bo'lib, darhol tinglash
+    if (convo) { stopConvo("Ovozli suhbat tugadi"); return; }
+    convo = true; silentTurns = 0;
+    micBtn.classList.add("convo");
+    micBtn.title = "Ovozli suhbatni to'xtatish";
+    startListening();
   });
 }
 
-// Bo'sh joy + Ctrl = mikrofon
+// Ctrl + Bo'sh joy = ovozli suhbat; Esc = to'xtatish
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.code === "Space") { e.preventDefault(); micBtn.click(); }
+  if (e.key === "Escape" && convo) { stopAudio(); stopConvo("Ovozli suhbat tugadi"); }
 });
 
 // Internetdagi saytda kompyuterni boshqaradigan tayyor savollarni yashiramiz

@@ -143,6 +143,7 @@ footer { padding: 14px 16px 20px; display: flex; justify-content: center; }
 .icon-btn.send { background: var(--cyan); color: #032; border: none; }
 .icon-btn.send:hover { box-shadow: 0 0 14px var(--cyan); }
 .icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+#mic.convo { border-color: var(--err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 35%, transparent); }
 #mic.on { background: var(--err); color: #fff; border-color: var(--err); animation: pulse .8s infinite; }
 
 /* ---------- Animations ---------- */

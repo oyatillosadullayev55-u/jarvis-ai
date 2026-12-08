@@ -191,7 +191,7 @@ Yoki VS Code'da **F5** → kerakli variantni tanlang: "Jarvis (veb sayt)", "Jarv
 
 ### 4.5. Veb saytdan foydalanish
 - Pastdagi maydonga yozing va **Enter** bosing.
-- 🎙 tugmasi yoki **Ctrl + Space** — o'zbekcha gapiring (birinchi marta brauzer mikrofon ruxsatini so'raydi).
+- 🎙 tugmasi yoki **Ctrl + Space** — **ovozli suhbat**: o'zbekcha gapiring, Jarvis javob beradi, o'qib beradi va mikrofon o'zi yana yoqiladi. To'xtatish: 🎙 ni yana bosing, **Esc**, yoki "to'xta" / "bas" deng (2 marta jim tursangiz ham o'zi to'xtaydi). Jarvis gapirayotganda 🎙 bossangiz — gapini bo'lib, sizni tinglaydi. Birinchi marta brauzer mikrofon ruxsatini so'raydi.
 - 🔊 — javoblarni ovoz bilan o'qishni yoqish/o'chirish.
 - ↺ **Yangi suhbat** — suhbatni tozalash.
 

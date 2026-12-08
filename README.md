@@ -48,7 +48,7 @@ python server.py
 Brauzerda oching: **http://localhost:8000**
 
 - Jarvis uslubidagi HUD interfeys (aylanuvchi "reaktor", telefonda ham ishlaydi)
-- 🎙 tugmasi (yoki **Ctrl+Space**) — o'zbekcha gapiring (Chrome yoki Edge kerak)
+- 🎙 tugmasi (yoki **Ctrl+Space**) — uzluksiz ovozli suhbat: gapirasiz → Jarvis javob beradi va o'qiydi → yana tinglaydi (Chrome yoki Edge kerak)
 - Javoblarni o'zbekcha ovozda o'qiydi (🔊 tugmasi bilan o'chiriladi)
 - "↺ Yangi suhbat" — suhbatni tozalaydi
 
